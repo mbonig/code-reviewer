@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { Ctx, listIdentifiers, findDefinition } from './symbols/index.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
@@ -83,6 +84,35 @@ export async function readFileContent(root, relPath = '') {
   };
 }
 
+// Resolves a root-relative path to a real file path inside the root (throws 403/404/400).
+async function confineFile(root, relPath) {
+  const realRoot = await fs.realpath(root);
+  const target = path.resolve(realRoot, relPath);
+  if (!isInside(realRoot, target)) throw httpError(403, 'Path outside root');
+  let real;
+  try {
+    real = await fs.realpath(target);
+  } catch {
+    throw httpError(404, 'Not found');
+  }
+  if (!isInside(realRoot, real)) throw httpError(403, 'Path outside root');
+  if (!(await fs.stat(real)).isFile()) throw httpError(400, 'Not a file');
+  return { realRoot, real };
+}
+
+export async function listSymbols(root, relPath = '') {
+  const { realRoot, real } = await confineFile(root, relPath);
+  return listIdentifiers(new Ctx(realRoot), real);
+}
+
+export async function definitionAt(root, relPath, line, col) {
+  const { realRoot, real } = await confineFile(root, relPath);
+  if (!Number.isInteger(line) || !Number.isInteger(col) || line < 1 || col < 1) throw httpError(400, 'Bad position');
+  const def = await findDefinition(new Ctx(realRoot), real, line, col);
+  if (!def) throw httpError(404, 'Definition not found');
+  return def;
+}
+
 function httpError(status, message) {
   return Object.assign(new Error(message), { status });
 }
@@ -106,6 +136,14 @@ export function createServer(root) {
       if (url.pathname === '/api/file') {
         const file = await readFileContent(root, url.searchParams.get('path') ?? '');
         return send(res, 200, JSON.stringify(file), 'application/json; charset=utf-8');
+      }
+      if (url.pathname === '/api/symbols') {
+        const list = await listSymbols(root, url.searchParams.get('path') ?? '');
+        return send(res, 200, JSON.stringify(list), 'application/json; charset=utf-8');
+      }
+      if (url.pathname === '/api/definition') {
+        const def = await definitionAt(root, url.searchParams.get('path') ?? '', Number(url.searchParams.get('line')), Number(url.searchParams.get('col')));
+        return send(res, 200, JSON.stringify(def), 'application/json; charset=utf-8');
       }
       if (url.pathname.startsWith(VENDOR_PREFIX)) {
         const sub = decodeURIComponent(url.pathname.slice(VENDOR_PREFIX.length));
