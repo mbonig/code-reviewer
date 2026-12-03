@@ -7,12 +7,12 @@
 import { linkEndpoints, linkPath } from './connections-geometry.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const canvas = document.getElementById('canvas');
+const world = document.getElementById('world');
 const svg = document.createElementNS(NS, 'svg');
 svg.id = 'connections';
 const defs = document.createElementNS(NS, 'defs');
 svg.append(defs);
-canvas.append(svg);
+world.append(svg);
 
 const views = new Map(); // window el -> { pre, bx, by, w, h } cached body geometry relative to the window
 const byWindow = new Map(); // window el -> Set(link)

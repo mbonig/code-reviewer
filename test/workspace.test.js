@@ -124,3 +124,20 @@ test('PUT: accepts window ids and links, rejects malformed links', async () => {
     server.close();
   }
 });
+
+test('PUT: accepts an optional viewport and rejects invalid ones', async () => {
+  const { root, file } = mkRoot();
+  const { server, url } = await startServer({ root, port: 0 });
+  try {
+    const doc = { version: 1, windows: [], viewport: { x: -120.5, y: 40, scale: 0.5 } };
+    assert.equal((await put(url, doc)).status, 204);
+    assert.deepEqual((await (await fetch(`${url}/api/workspace`)).json()).viewport, doc.viewport);
+    const before = fs.readFileSync(file, 'utf8');
+    for (const viewport of [{ x: 0, y: 0, scale: 0 }, { x: 0, y: 0, scale: 'a' }, { x: 'a', y: 0, scale: 1 }, [], null]) {
+      assert.equal((await put(url, { ...doc, viewport })).status, 400);
+    }
+    assert.equal(fs.readFileSync(file, 'utf8'), before);
+  } finally {
+    server.close();
+  }
+});

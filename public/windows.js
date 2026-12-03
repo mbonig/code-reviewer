@@ -4,9 +4,11 @@ import { computeLeft, computeTop, computeSize, GAP, MAX_WIDTH } from './placemen
 import { pathColor } from './path-color.js';
 import { clampGeometry } from './geometry.js';
 import { scheduleSave } from './workspace.js';
+import { getScale, getView, clientToWorld } from './viewport.js';
 import { addLink, notifyMoved, removeLinksFor, serializeLinks } from './connections.js';
 
 const canvas = document.getElementById('canvas');
+const world = document.getElementById('world');
 const MIN_W = 200;
 const MIN_H = 120;
 const windows = new Map(); // key -> element (key is the path for tree-opened windows, or path#<window id> for symbol-opened ones)
@@ -26,7 +28,7 @@ export function serializeWindows() {
 export function serializeState() {
   const windows = serializeWindows();
   const ids = new Set(windows.map((w) => w.id));
-  return { windows, links: serializeLinks().filter((l) => ids.has(l.src) && ids.has(l.dst)) };
+  return { windows, links: serializeLinks().filter((l) => ids.has(l.src) && ids.has(l.dst)), viewport: { ...getView() } };
 }
 
 function save() {
@@ -42,13 +44,12 @@ function makeDraggable(el, handle) {
   handle.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('button')) return;
     const startX = e.clientX, startY = e.clientY;
+    const scale = getScale();
     const startLeft = el.offsetLeft, startTop = el.offsetTop;
     handle.setPointerCapture(e.pointerId);
     const move = (ev) => {
-      const maxLeft = Math.max(0, canvas.clientWidth - el.offsetWidth);
-      const maxTop = Math.max(0, canvas.clientHeight - el.offsetHeight);
-      el.style.left = Math.min(maxLeft, Math.max(0, startLeft + ev.clientX - startX)) + 'px';
-      el.style.top = Math.min(maxTop, Math.max(0, startTop + ev.clientY - startY)) + 'px';
+      el.style.left = startLeft + (ev.clientX - startX) / scale + 'px'; // screen pixels -> world pixels
+      el.style.top = startTop + (ev.clientY - startY) / scale + 'px';
       notifyMoved(el);
     };
     const up = () => {
@@ -109,8 +110,9 @@ function flashLine(pre, code, offset) {
   const p = pre.getBoundingClientRect();
   const band = document.createElement('div');
   band.className = 'line-flash';
-  band.style.top = r.top - p.top + pre.scrollTop + 'px';
-  band.style.height = r.height + 'px';
+  const s = getScale();
+  band.style.top = (r.top - p.top) / s + pre.scrollTop + 'px';
+  band.style.height = r.height / s + 'px';
   band.style.width = pre.scrollWidth + 'px';
   pre.append(band);
   band.addEventListener('animationend', () => band.remove());
@@ -145,15 +147,15 @@ function openDefinition(def, srcEl, srcEntry, symTopViewport, sym) {
     save();
   };
   const key = `${def.path}#${nextId}`; // always a new window, even if the file is already open
-  const canvasRect = canvas.getBoundingClientRect();
-  const srcRect = srcEl.getBoundingClientRect();
+  const srcRight = srcEl.offsetLeft + srcEl.offsetWidth; // world coordinates
+  const symTop = clientToWorld(0, symTopViewport).y;
   const entry = { name: def.path.split('/').pop(), path: def.path };
   const el = createWindow(entry, key);
   el.style.visibility = 'hidden';
-  el.style.left = computeLeft(srcRect.right - canvasRect.left) + 'px';
-  el.style.top = srcRect.top - canvasRect.top + 'px';
+  el.style.left = computeLeft(srcRight) + 'px';
+  el.style.top = srcEl.offsetTop + 'px';
   el.addEventListener('filled', () => {
-    frameDeclaration(el, def, symTopViewport - canvasRect.top, srcRect.right - canvasRect.left);
+    frameDeclaration(el, def, symTop, srcRight);
     el.style.visibility = '';
     flashLine(el.querySelector('pre'), el.querySelector('code'), def.offset);
     if (animate) {
@@ -188,21 +190,22 @@ function frameDeclaration(el, def, symTop, srcRight) {
   const style = getComputedStyle(pre);
   const padTop = parseFloat(style.paddingTop), padLeft = parseFloat(style.paddingLeft), padRight = parseFloat(style.paddingRight);
   const lineHeight = parseFloat(style.lineHeight);
+  const s = getScale(); // measured rects are in screen pixels; layout values are world pixels
   const lines = def.declEndLine - def.declStartLine + 1;
   if (!(lineHeight > 0) || !(lines > 0) || pre.classList.contains('error-body')) return; // keep the default frame
   pre.style.overflow = 'hidden'; // measure the chrome without scrollbars
   const chromeWidth = el.offsetWidth - pre.clientWidth + padLeft + padRight;
   const chromeHeight = el.offsetHeight - pre.clientHeight;
-  const contentWidth = Math.max(0, rightEdgeOfRange(code, def.declStart, def.declEnd) - code.getBoundingClientRect().left);
+  const contentWidth = Math.max(0, rightEdgeOfRange(code, def.declStart, def.declEnd) - code.getBoundingClientRect().left) / s;
   const text = code.textContent;
   const totalLines = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
-  const fileWidth = Math.max(0, rightEdgeOfRange(code, 0, text.length) - code.getBoundingClientRect().left);
+  const fileWidth = Math.max(0, rightEdgeOfRange(code, 0, text.length) - code.getBoundingClientRect().left) / s;
   const contentHeight = lines * lineHeight;
   const size = computeSize({
     contentWidth, contentHeight, chromeWidth, chromeHeight,
     moreX: fileWidth > contentWidth + 0.5, // other lines are wider than the declaration
     moreY: totalLines > lines, // other lines exist above/below it
-    maxHeight: canvas.clientHeight - 2 * GAP,
+    maxHeight: canvas.clientHeight / s - 2 * GAP,
   });
   el.style.width = size.width + 'px';
   el.style.height = size.height + 'px';
@@ -213,11 +216,11 @@ function frameDeclaration(el, def, symTop, srcRight) {
   const barW = pre.offsetWidth - pre.clientWidth, barH = pre.offsetHeight - pre.clientHeight;
   if (barH > 0 || barW > 0) {
     el.style.width = Math.min(MAX_WIDTH, size.width + barW) + 'px';
-    el.style.height = Math.min(canvas.clientHeight - 2 * GAP, size.height + barH) + 'px';
+    el.style.height = Math.min(canvas.clientHeight / s - 2 * GAP, size.height + barH) + 'px';
   }
   pre.scrollLeft = 0;
   pre.scrollTop = padTop + (def.declStartLine - 1) * lineHeight; // first declaration line at the top edge of the body
-  const lineOffset = rectAtOffset(code, def.declStart).top - el.getBoundingClientRect().top;
+  const lineOffset = (rectAtOffset(code, def.declStart).top - el.getBoundingClientRect().top) / s;
   el.style.left = computeLeft(srcRight) + 'px';
   el.style.top = computeTop(symTop, lineOffset) + 'px';
 }
@@ -246,7 +249,8 @@ function endOfLine(code, from, limit) {
 // x0/x1/y in the body's scroll-content coordinates (independent of window position and scroll); y is the text baseline.
 function anchor(pre, code, left, right, top) {
   const p = pre.getBoundingClientRect();
-  return { x0: left - p.left + pre.scrollLeft, x1: right - p.left + pre.scrollLeft, y: top + baselineOffset(code) - p.top + pre.scrollTop };
+  const s = getScale(); // rects are screen pixels, the font ascent is a layout (world) size
+  return { x0: (left - p.left) / s + pre.scrollLeft, x1: (right - p.left) / s + pre.scrollLeft, y: (top - p.top) / s + baselineOffset(code) + pre.scrollTop };
 }
 
 // Clicked symbol: when it is being called, the line leaves after the closing parenthesis (but stays on the symbol's
@@ -326,7 +330,7 @@ function createWindow(entry, key) {
 
 function mount(el, key, entry) {
   raise(el);
-  canvas.append(el);
+  world.append(el);
   windows.set(key, el);
   el.addEventListener('filled', save, { once: true }); // registered after placement listeners, so it sees final geometry
   const filled = fill(el.querySelector('code'), entry);
@@ -339,20 +343,32 @@ export function openFile(entry) {
   if (existing) return raise(existing);
   const el = createWindow(entry, entry.path);
   const offset = (opened++ % 10) * 30 + 20;
-  el.style.left = offset + 'px';
-  el.style.top = offset + 'px';
+  const r = canvas.getBoundingClientRect();
+  const origin = clientToWorld(r.left + offset, r.top + offset); // top-left of what is currently visible
+  el.style.left = Math.round(origin.x) + 'px';
+  el.style.top = Math.round(origin.y) + 'px';
   mount(el, entry.path, entry);
+}
+
+// Bounding box of all visible windows in world coordinates, or null when there are none.
+export function windowBounds() {
+  let b = null;
+  for (const el of windows.values()) {
+    if (el.style.visibility === 'hidden') continue;
+    const r = { left: el.offsetLeft, top: el.offsetTop, right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight };
+    b = b ? { left: Math.min(b.left, r.left), top: Math.min(b.top, r.top), right: Math.max(b.right, r.right), bottom: Math.max(b.bottom, r.bottom) } : r;
+  }
+  return b;
 }
 
 // Reopens windows saved in the workspace at their saved geometry. Files that no longer exist are dropped.
 export async function restoreWindows(saved) {
-  const canvasW = canvas.clientWidth, canvasH = canvas.clientHeight;
   const restored = new Map(); // saved window id -> element
   await Promise.all(saved.windows.map(async (w) => {
     const entry = { name: w.path.split('/').pop(), path: w.path };
     const key = windows.has(w.path) ? `${w.path}#${nextId}` : w.path;
     const el = createWindow(entry, key);
-    const g = clampGeometry(w, canvasW, canvasH, MIN_W, MIN_H);
+    const g = clampGeometry(w, MIN_W, MIN_H);
     Object.assign(el.style, { left: g.x + 'px', top: g.y + 'px', width: g.width + 'px', height: g.height + 'px' });
     el.dataset.scrollTop = w.scrollTop ?? 0;
     el.dataset.scrollLeft = w.scrollLeft ?? 0;

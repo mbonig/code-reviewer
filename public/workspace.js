@@ -1,9 +1,10 @@
 // Loads and saves .code-reviewer/workspace.json through the server.
+import { sanitizeView, DEFAULT_VIEW } from './viewport-geometry.js';
 const DEBOUNCE_MS = 300;
 let doc = { version: 1, windows: [] }; // last loaded document; unknown top-level keys are carried through
 let enabled = false;
 let timer = null;
-let pending = null; // getter for the current state: { windows, links }
+let pending = null; // getter for the current state: { windows, links, viewport }
 let lastSaved = null;
 
 export async function loadWorkspace() {
@@ -13,7 +14,7 @@ export async function loadWorkspace() {
   } catch {
     // keep the empty workspace
   }
-  lastSaved = JSON.stringify({ windows: doc.windows, links: doc.links ?? [] });
+  lastSaved = JSON.stringify({ windows: doc.windows, links: doc.links ?? [], viewport: sanitizeView(doc.viewport) ?? { ...DEFAULT_VIEW } });
   return doc;
 }
 

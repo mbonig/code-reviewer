@@ -1,4 +1,5 @@
-import { openFile, restoreWindows, serializeState } from "./windows.js";
+import { openFile, restoreWindows, serializeState, windowBounds } from "./windows.js";
+import { restoreView, onViewChange, setBoundsProvider } from "./viewport.js";
 import { loadWorkspace, enableSaving, scheduleSave } from "./workspace.js";
 
 const tree = document.getElementById('tree');
@@ -61,8 +62,13 @@ try {
   tree.innerHTML = '<li class="error">Failed to load directory</li>';
 }
 
+setBoundsProvider(windowBounds);
+onViewChange(() => scheduleSave(serializeState));
+
 try {
-  await restoreWindows(await loadWorkspace());
+  const saved = await loadWorkspace();
+  restoreView(saved.viewport); // before windows, so their anchors are measured at the restored zoom
+  await restoreWindows(saved);
 } finally {
   enableSaving();
   scheduleSave(serializeState); // prunes windows whose files disappeared

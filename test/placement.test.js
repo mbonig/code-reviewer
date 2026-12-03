@@ -9,7 +9,7 @@ test('gap is 25px to the right of the source window', () => {
 
 test('top aligns the first declaration line with the symbol, clamped to the canvas', () => {
   assert.equal(computeTop(300, 20), 280);
-  assert.equal(computeTop(10, 20), 0);
+  assert.equal(computeTop(10, 20), -10);
 });
 
 const base = { chromeWidth: 30, chromeHeight: 60, scrollbar: 15, maxHeight: 800 };

@@ -9,9 +9,9 @@ export function computeLeft(srcRight, gap = GAP) {
 }
 
 // Top of a definition window so that the first declaration line (which sits `lineOffset` below the window's top) is
-// level with the clicked symbol at `symTop`. Clamped to the canvas top.
+// level with the clicked symbol at `symTop`.
 export function computeTop(symTop, lineOffset) {
-  return Math.max(0, symTop - lineOffset);
+  return symTop - lineOffset;
 }
 
 // Outer window size that frames exactly a block of text.

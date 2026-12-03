@@ -1,11 +1,4 @@
-// Fits saved window geometry into the current canvas, respecting the minimum window size.
-export function clampGeometry(g, canvasW, canvasH, minW, minH) {
-  const width = Math.max(minW, Math.min(g.width, canvasW));
-  const height = Math.max(minH, Math.min(g.height, canvasH));
-  return {
-    width,
-    height,
-    x: Math.max(0, Math.min(g.x, canvasW - width)),
-    y: Math.max(0, Math.min(g.y, canvasH - height)),
-  };
+// Fits saved window geometry to the minimum window size. The canvas is unbounded, so positions are kept as saved.
+export function clampGeometry(g, minW, minH) {
+  return { x: g.x, y: g.y, width: Math.max(minW, g.width), height: Math.max(minH, g.height) };
 }

@@ -33,6 +33,12 @@ export function validateWorkspace(doc) {
       for (const k of ['src', 'srcOffset', 'dst', 'dstOffset']) if (!Number.isFinite(l[k])) return `Invalid link ${k}`;
     }
   }
+  if (doc.viewport !== undefined) {
+    const v = doc.viewport;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return 'Invalid viewport';
+    for (const k of ['x', 'y']) if (!Number.isFinite(v[k])) return `Invalid viewport ${k}`;
+    if (!Number.isFinite(v.scale) || v.scale <= 0) return 'Invalid viewport scale';
+  }
   return null;
 }
 
