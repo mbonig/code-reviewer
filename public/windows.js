@@ -8,7 +8,7 @@ import { scheduleSave } from './workspace.js';
 const canvas = document.getElementById('canvas');
 const MIN_W = 200;
 const MIN_H = 120;
-const windows = new Map(); // key -> element (key is the path, or path#<source window id> for same-file symbol windows)
+const windows = new Map(); // key -> element (key is the path for tree-opened windows, or path#<window id> for symbol-opened ones)
 let nextId = 1;
 let zCounter = 1;
 let opened = 0;
@@ -123,14 +123,7 @@ async function onSymbolClick(sym, srcEl, srcEntry) {
 
 // Opens (or reuses) the window for a definition, aligned with the clicked symbol (viewport y `symTopViewport`).
 function openDefinition(def, srcEl, srcEntry, symTopViewport) {
-  const sameFile = def.path === srcEntry.path;
-  const key = sameFile ? `${def.path}#${srcEl.dataset.id}` : def.path;
-  const existing = windows.get(key);
-  if (existing) {
-    raise(existing);
-    scrollTo(existing, def.offset);
-    return;
-  }
+  const key = `${def.path}#${nextId}`; // always a new window, even if the file is already open
   const canvasRect = canvas.getBoundingClientRect();
   const srcRect = srcEl.getBoundingClientRect();
   const entry = { name: def.path.split('/').pop(), path: def.path };
@@ -163,15 +156,6 @@ function openDefinition(def, srcEl, srcEntry, symTopViewport) {
     flashLine(pre, code, def.offset);
   }, { once: true });
   mount(el, key, entry);
-}
-
-function scrollTo(el, offset) {
-  const pre = el.querySelector('pre');
-  const code = pre.querySelector('code');
-  const r = rectAtOffset(code, offset);
-  const p = pre.getBoundingClientRect();
-  pre.scrollTop += r.top - p.top - pre.clientHeight / 3;
-  flashLine(pre, code, offset);
 }
 
 function createWindow(entry, key) {
@@ -249,7 +233,7 @@ export async function restoreWindows(saved) {
   const canvasW = canvas.clientWidth, canvasH = canvas.clientHeight;
   await Promise.all(saved.windows.map(async (w) => {
     const entry = { name: w.path.split('/').pop(), path: w.path };
-    const key = windows.has(w.path) ? `${w.path}#r${nextId}` : w.path;
+    const key = windows.has(w.path) ? `${w.path}#${nextId}` : w.path;
     const el = createWindow(entry, key);
     const g = clampGeometry(w, canvasW, canvasH, MIN_W, MIN_H);
     Object.assign(el.style, { left: g.x + 'px', top: g.y + 'px', width: g.width + 'px', height: g.height + 'px' });

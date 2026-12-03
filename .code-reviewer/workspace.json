@@ -2,30 +2,48 @@
   "version": 1,
   "windows": [
     {
-      "path": "src/parser.js",
-      "x": 20,
-      "y": 20,
-      "width": 439,
-      "height": 291,
-      "scrollTop": 736,
-      "scrollLeft": 0
-    },
-    {
-      "path": "src/parser.js",
-      "x": 484,
-      "y": 20,
-      "width": 918,
-      "height": 246,
-      "scrollTop": 530,
-      "scrollLeft": 0
-    },
-    {
       "path": ".code-reviewer/workspace.json",
       "x": 770,
       "y": 357,
       "width": 576,
       "height": 687,
       "scrollTop": 0,
+      "scrollLeft": 0
+    },
+    {
+      "path": "src/parser.js",
+      "x": 898,
+      "y": 409,
+      "width": 400,
+      "height": 400,
+      "scrollTop": 189,
+      "scrollLeft": 0
+    },
+    {
+      "path": "src/parser.js",
+      "x": 576,
+      "y": 28,
+      "width": 400,
+      "height": 400,
+      "scrollTop": 530,
+      "scrollLeft": 0
+    },
+    {
+      "path": "src/parser.js",
+      "x": 20,
+      "y": 20,
+      "width": 439,
+      "height": 291,
+      "scrollTop": 920,
+      "scrollLeft": 0
+    },
+    {
+      "path": "src/parser.js",
+      "x": 484,
+      "y": 20,
+      "width": 400,
+      "height": 400,
+      "scrollTop": 189,
       "scrollLeft": 0
     }
   ]
