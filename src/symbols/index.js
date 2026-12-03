@@ -199,6 +199,27 @@ export async function listIdentifiers(ctx, abs) {
   return out;
 }
 
+const WRAPPERS = new Set(['export_statement', 'lexical_declaration', 'variable_declaration', 'decorated_definition']);
+
+// Extent of the whole declaration whose name is `node`: e.g. `export function f() {...}` or `const x = ...;`.
+// Bindings that are not the name of a declaration (parameters, imports, ...) get just their own line.
+function declarationExtent(text, node) {
+  let n = node;
+  const p = node.parent;
+  if (p && p.childForFieldName('name')?.id === node.id) n = p;
+  else if (p && p.type === 'assignment' && p.childForFieldName('left')?.id === node.id) {
+    n = p.parent?.type === 'expression_statement' ? p.parent : p;
+  }
+  if (n === node) {
+    const start = lineStart(text, node.startIndex);
+    const nl = text.indexOf('\n', node.endIndex);
+    return { declStart: start, declEnd: nl < 0 ? text.length : nl, declStartLine: node.startPosition.row + 1, declEndLine: node.endPosition.row + 1 };
+  }
+  while (n.parent && WRAPPERS.has(n.parent.type)) n = n.parent;
+  const endRow = n.endPosition.column === 0 && n.endPosition.row > n.startPosition.row ? n.endPosition.row : n.endPosition.row + 1;
+  return { declStart: n.startIndex, declEnd: n.endIndex, declStartLine: n.startPosition.row + 1, declEndLine: endRow };
+}
+
 // Finds the definition of the identifier at 1-based (line, col) in `abs`.
 export async function findDefinition(ctx, abs, line, col) {
   const parsed = await ctx.load(abs);
@@ -211,12 +232,17 @@ export async function findDefinition(ctx, abs, line, col) {
   if (!r) return null;
   const target = r.node ?? r.parsed.tree.rootNode;
   const start = r.node ? target.startIndex : 0;
+  const text = r.parsed.text;
+  const extent = r.node
+    ? declarationExtent(text, target)
+    : { declStart: 0, declEnd: text.length, declStartLine: 1, declEndLine: text.split('\n').length - (text.endsWith('\n') ? 1 : 0) || 1 };
   return {
     name: r.node ? target.text : path.basename(r.parsed.file),
     path: path.relative(ctx.root, r.parsed.file).split(path.sep).join('/'),
     line: r.node ? target.startPosition.row + 1 : 1,
     column: start - lineStart(r.parsed.text, start) + 1,
     offset: start,
+    ...extent,
     kind: r.kind ?? (r.node ? 'symbol' : 'module'),
   };
 }

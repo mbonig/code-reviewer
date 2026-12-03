@@ -1,6 +1,6 @@
 import { highlight } from './highlight.js';
-import { wrapSymbols, rectAtOffset } from './symbols.js';
-import { computePlacement } from './placement.js';
+import { wrapSymbols, rectAtOffset, rightEdgeOfRange } from './symbols.js';
+import { computeLeft, computeTop, computeSize, GAP, MAX_WIDTH } from './placement.js';
 import { pathColor } from './path-color.js';
 import { clampGeometry } from './geometry.js';
 import { scheduleSave } from './workspace.js';
@@ -136,33 +136,56 @@ function openDefinition(def, srcEl, srcEntry, symTopViewport) {
   const entry = { name: def.path.split('/').pop(), path: def.path };
   const el = createWindow(entry, key);
   el.style.visibility = 'hidden';
-  el.style.left = srcRect.right - canvasRect.left + 25 + 'px';
+  el.style.left = computeLeft(srcRect.right - canvasRect.left) + 'px';
   el.style.top = srcRect.top - canvasRect.top + 'px';
   el.addEventListener('filled', () => {
-    const pre = el.querySelector('pre');
-    const code = pre.querySelector('code');
-    const winRect = el.getBoundingClientRect();
-    const bodyRect = pre.getBoundingClientRect();
-    const declTop = rectAtOffset(code, def.offset).top - bodyRect.top + pre.scrollTop;
-    const { left, top, scrollTop, extraBottom } = computePlacement({
-      srcRight: srcRect.right - canvasRect.left,
-      srcTop: srcRect.top - canvasRect.top,
-      symTop: symTopViewport - canvasRect.top,
-      bodyOffset: bodyRect.top - winRect.top,
-      declTop,
-      maxScroll: pre.scrollHeight - pre.clientHeight,
-    });
-    el.style.left = left + 'px';
-    el.style.top = top + 'px';
-    if (extraBottom > 0) pre.style.paddingBottom = `calc(10px + ${Math.ceil(extraBottom)}px)`; // scroll past the end
-    pre.scrollTop = scrollTop;
-    // Scroll positions are rounded by the browser: close any remaining sub-pixel gap with the window position.
-    const residual = symTopViewport - rectAtOffset(code, def.offset).top;
-    if (Math.abs(residual) > 0.01 && top + residual >= 0) el.style.top = top + residual + 'px';
+    frameDeclaration(el, def, symTopViewport - canvasRect.top, srcRect.right - canvasRect.left);
     el.style.visibility = '';
-    flashLine(pre, code, def.offset);
+    flashLine(el.querySelector('pre'), el.querySelector('code'), def.offset);
   }, { once: true });
   mount(el, key, entry);
+}
+
+// Sizes and scrolls a freshly filled definition window so it shows exactly the declaration's lines, and positions
+// it so the declaration's first line is level with the clicked symbol (`symTop`, canvas coordinates).
+function frameDeclaration(el, def, symTop, srcRight) {
+  const pre = el.querySelector('pre');
+  const code = pre.querySelector('code');
+  const style = getComputedStyle(pre);
+  const padTop = parseFloat(style.paddingTop), padLeft = parseFloat(style.paddingLeft), padRight = parseFloat(style.paddingRight);
+  const lineHeight = parseFloat(style.lineHeight);
+  const lines = def.declEndLine - def.declStartLine + 1;
+  if (!(lineHeight > 0) || !(lines > 0) || pre.classList.contains('error-body')) return; // keep the default frame
+  pre.style.overflow = 'hidden'; // measure the chrome without scrollbars
+  const chromeWidth = el.offsetWidth - pre.clientWidth + padLeft + padRight;
+  const chromeHeight = el.offsetHeight - pre.clientHeight;
+  const contentWidth = Math.max(0, rightEdgeOfRange(code, def.declStart, def.declEnd) - code.getBoundingClientRect().left);
+  const text = code.textContent;
+  const totalLines = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+  const fileWidth = Math.max(0, rightEdgeOfRange(code, 0, text.length) - code.getBoundingClientRect().left);
+  const contentHeight = lines * lineHeight;
+  const size = computeSize({
+    contentWidth, contentHeight, chromeWidth, chromeHeight,
+    moreX: fileWidth > contentWidth + 0.5, // other lines are wider than the declaration
+    moreY: totalLines > lines, // other lines exist above/below it
+    maxHeight: canvas.clientHeight - 2 * GAP,
+  });
+  el.style.width = size.width + 'px';
+  el.style.height = size.height + 'px';
+  el.style.minWidth = Math.min(MIN_W, size.width) + 'px'; // small declarations may be smaller than a normal window
+  el.style.minHeight = Math.min(MIN_H, size.height) + 'px';
+  pre.style.overflow = '';
+  // Classic scrollbars take room from the text: grow the window by what they actually occupy (none when overlaid).
+  const barW = pre.offsetWidth - pre.clientWidth, barH = pre.offsetHeight - pre.clientHeight;
+  if (barH > 0 || barW > 0) {
+    el.style.width = Math.min(MAX_WIDTH, size.width + barW) + 'px';
+    el.style.height = Math.min(canvas.clientHeight - 2 * GAP, size.height + barH) + 'px';
+  }
+  pre.scrollLeft = 0;
+  pre.scrollTop = padTop + (def.declStartLine - 1) * lineHeight; // first declaration line at the top edge of the body
+  const lineOffset = rectAtOffset(code, def.declStart).top - el.getBoundingClientRect().top;
+  el.style.left = computeLeft(srcRight) + 'px';
+  el.style.top = computeTop(symTop, lineOffset) + 'px';
 }
 
 function scrollTo(el, offset) {

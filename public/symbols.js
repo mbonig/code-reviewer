@@ -60,3 +60,25 @@ export function rectAtOffset(code, offset) {
   }
   return code.getBoundingClientRect();
 }
+
+// Right-most edge (viewport x) of the text between offsets `start` and `end` of code.textContent.
+export function rightEdgeOfRange(code, start, end) {
+  const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  let pos = 0, started = false;
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const len = n.nodeValue.length;
+    if (!started && start < pos + len) {
+      range.setStart(n, start - pos);
+      started = true;
+    }
+    if (started && end <= pos + len) {
+      range.setEnd(n, end - pos);
+      break;
+    }
+    pos += len;
+  }
+  let right = 0;
+  for (const r of range.getClientRects()) if (r.width > 0) right = Math.max(right, r.right);
+  return right;
+}

@@ -1,26 +1,39 @@
-// Pure geometry for placing a definition window next to the window that was clicked.
+// Pure geometry for placing and sizing a definition window next to the window that was clicked.
 // All values are in canvas coordinates (pixels).
-//
-//   srcRight   right edge of the clicked window
-//   srcTop     top of the clicked window
-//   symTop     top of the clicked symbol
-//   bodyOffset distance from the new window's top to the top of its scrolling body (title bar + borders)
-//   declTop    top of the declaration measured from the top of the body's scrollable content
-//   maxScroll  largest possible scrollTop of the new window's body
-//   gap        horizontal gap between the windows
-//
-// Returns { left, top, scrollTop, extraBottom } such that  top + bodyOffset + declTop - scrollTop === symTop.
-// `extraBottom` is blank space the body needs below its content ("scroll past the end") when the declaration is so
-// close to the end of the file that it could not otherwise be scrolled up to the symbol's height.
 export const GAP = 25;
+export const MAX_WIDTH = 600;
 
-export function computePlacement({ srcRight, srcTop, symTop, bodyOffset, declTop, maxScroll, gap = GAP }) {
-  const left = srcRight + gap;
-  // Prefer the same top as the clicked window and scroll the body to line the declaration up.
-  const wanted = srcTop + bodyOffset + declTop - symTop;
-  if (wanted < 0) {
-    // Declaration is too close to the file start to scroll far enough: move the window down instead.
-    return { left, top: symTop - bodyOffset - declTop, scrollTop: 0, extraBottom: 0 };
-  }
-  return { left, top: srcTop, scrollTop: wanted, extraBottom: Math.max(0, wanted - maxScroll) };
+// Left edge of a definition window: GAP to the right of the clicked window.
+export function computeLeft(srcRight, gap = GAP) {
+  return srcRight + gap;
+}
+
+// Top of a definition window so that the first declaration line (which sits `lineOffset` below the window's top) is
+// level with the clicked symbol at `symTop`. Clamped to the canvas top.
+export function computeTop(symTop, lineOffset) {
+  return Math.max(0, symTop - lineOffset);
+}
+
+// Outer window size that frames exactly a block of text.
+//   contentWidth/Height  size of the declaration text itself
+//   chromeWidth/Height   everything around the text inside the window (borders, body padding, title bar)
+//   scrollbar            thickness of a scrollbar
+//   moreX/moreY          the file has content beyond the declaration horizontally / vertically, so the body
+//                        will show a scrollbar on that axis even when the declaration itself fits
+//   maxWidth/maxHeight   caps; beyond them the body scrolls
+// Returns { width, height, hScroll, vScroll }. A scrollbar takes room away from the text, so the window is grown by
+// its thickness to keep every declaration line fully visible.
+export function computeSize({ contentWidth, contentHeight, chromeWidth, chromeHeight, scrollbar = 0, moreX = false, moreY = false, maxWidth = MAX_WIDTH, maxHeight }) {
+  const textW = chromeWidth + Math.ceil(contentWidth);
+  const textH = chromeHeight + Math.ceil(contentHeight);
+  let vScroll = moreY || textH > maxHeight;
+  let hScroll = moreX || textW + (vScroll ? scrollbar : 0) > maxWidth;
+  if (!vScroll && hScroll && textH + scrollbar > maxHeight) vScroll = true;
+  if (!hScroll && vScroll && textW + scrollbar > maxWidth) hScroll = true;
+  return {
+    width: Math.min(textW + (vScroll ? scrollbar : 0), maxWidth),
+    height: Math.min(textH + (hScroll ? scrollbar : 0), maxHeight),
+    hScroll,
+    vScroll,
+  };
 }

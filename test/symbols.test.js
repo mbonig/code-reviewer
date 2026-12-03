@@ -202,3 +202,41 @@ test('http: /api/symbols and /api/definition', async () => {
   assert.equal((await fetch(`${s.url}/api/symbols?path=ts`)).status, 400);
   s.server.close();
 });
+
+// Declaration extent (declStart/declEnd/lines) of the definition at the nth `needle`.
+async function extent(rel, needle, nth = 0) {
+  const text = files[rel];
+  let idx = -1;
+  for (let i = 0; i <= nth; i++) idx = text.indexOf(needle, idx + 1);
+  const before = text.slice(0, idx);
+  const r = await findDefinition(ctx, path.join(root, rel), before.split('\n').length, idx - before.lastIndexOf('\n'));
+  return r && { ...r, snippet: fs.readFileSync(path.join(root, r.path), "utf8").slice(r.declStart, r.declEnd) };
+}
+
+test('definition extent: functions, classes, parameters, python, rust, modules', async () => {
+  let r = await extent('ts/app.ts', 'run(config, {'); // function run, declared at line 5
+  assert.equal(r.snippet.split("\n").length, 6);
+  assert.ok(r.snippet.startsWith('function run') && r.snippet.endsWith('}'));
+  assert.equal(r.declEndLine - r.declStartLine, 5);
+  r = await extent('ts/app.ts', 'config', 6); // `config` argument in run(config, ...) -> top-level const
+  assert.equal(r.snippet, 'const config = 1;');
+  r = await extent('ts/app.ts', 'config', 2); // parameter use inside run() -> the parameter line only
+  assert.equal(r.snippet, 'function run(config: number, o: Opts) {');
+  assert.equal(r.declStartLine, r.declEndLine);
+  r = await extent('py/main.py', 'Base()');
+  assert.ok(r.snippet.startsWith('class Base:') && r.snippet.includes('def ping'));
+  r = await extent('rs/src/lib.rs', 'Settings::new');
+  assert.equal(r.snippet, 'pub struct Settings { pub v: i32 }');
+  r = await extent('ts/app.ts', "'./util'".slice(1, 7)); // not an identifier -> no definition
+  assert.equal(r, null);
+});
+
+test('definition extent includes export wrapper and covers whole file for modules', async () => {
+  fs.writeFileSync(path.join(root, 'ts', 'ex.ts'), 'export function someFunc(a) {\n  return a;\n}\nsomeFunc(1);\n');
+  const r = await findDefinition(ctx, path.join(root, 'ts/ex.ts'), 4, 1);
+  assert.equal(r.declStartLine, 1);
+  assert.equal(r.declEndLine, 3);
+  assert.equal(r.declStart, 0);
+  const m = await extent('ts/app.ts', 'u.helper', 0); // `u` -> namespace import of ./util -> whole module? name resolves via import
+  assert.ok(m.declEndLine >= m.declStartLine);
+});

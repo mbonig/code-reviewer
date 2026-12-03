@@ -1,52 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computePlacement, GAP } from '../public/placement.js';
-
-const base = { srcRight: 600, srcTop: 100, bodyOffset: 40, maxScroll: 2000 };
-// Page y of the declaration after placement: window top + body offset + declaration offset - scroll
-const declY = (p, input) => p.top + input.bodyOffset + input.declTop - p.scrollTop;
+import { computeLeft, computeTop, computeSize, GAP, MAX_WIDTH } from '../public/placement.js';
 
 test('gap is 25px to the right of the source window', () => {
   assert.equal(GAP, 25);
-  assert.equal(computePlacement({ ...base, symTop: 300, declTop: 100 }).left, 625);
+  assert.equal(computeLeft(600), 625);
 });
 
-test('declaration deep in the file: same top as source window, scrolled to align', () => {
-  const input = { ...base, symTop: 300, declTop: 1800 };
-  const p = computePlacement(input);
-  assert.equal(p.top, 100);
-  assert.equal(declY(p, input), 300);
-  assert.ok(p.scrollTop > 0);
+test('top aligns the first declaration line with the symbol, clamped to the canvas', () => {
+  assert.equal(computeTop(300, 20), 280);
+  assert.equal(computeTop(10, 20), 0);
 });
 
-test('declaration near the file start: window moves down, no scroll', () => {
-  const input = { ...base, symTop: 400, declTop: 10 };
-  const p = computePlacement(input);
-  assert.equal(p.scrollTop, 0);
-  assert.equal(p.top, 350);
-  assert.equal(declY(p, input), 400);
+const base = { chromeWidth: 30, chromeHeight: 60, scrollbar: 15, maxHeight: 800 };
+
+test('short declaration fits without scrollbars', () => {
+  const s = computeSize({ ...base, contentWidth: 200, contentHeight: 57 });
+  assert.deepEqual(s, { width: 230, height: 117, hScroll: false, vScroll: false });
 });
 
-test('declaration near the file end: body gets extra space so it can scroll far enough', () => {
-  const input = { ...base, symTop: 300, declTop: 2300, maxScroll: 2000 };
-  const p = computePlacement(input);
-  assert.equal(p.top, 100);
-  assert.equal(p.extraBottom, p.scrollTop - 2000);
-  assert.ok(p.extraBottom > 0);
-  assert.equal(declY(p, input), 300);
+test('wide declaration is capped at 600 and gains horizontal scrollbar height', () => {
+  const s = computeSize({ ...base, contentWidth: 1200, contentHeight: 57 });
+  assert.equal(s.width, MAX_WIDTH);
+  assert.equal(s.height, 117 + 15);
+  assert.ok(s.hScroll && !s.vScroll);
 });
 
-test('no extra space when the file is long enough', () => {
-  assert.equal(computePlacement({ ...base, symTop: 300, declTop: 1000 }).extraBottom, 0);
+test('tall declaration is capped in height and gains vertical scrollbar width', () => {
+  const s = computeSize({ ...base, contentWidth: 200, contentHeight: 5000 });
+  assert.equal(s.height, 800);
+  assert.equal(s.width, 245);
+  assert.ok(s.vScroll && !s.hScroll);
 });
 
-test('alignment holds across a range of positions when feasible', () => {
-  for (const symTop of [60, 150, 300, 500, 700]) {
-    for (const declTop of [0, 5, 100, 900, 1990, 2400]) {
-      const input = { ...base, symTop, declTop };
-      const p = computePlacement(input);
-      assert.equal(declY(p, input), symTop, `sym ${symTop} decl ${declTop}`);
-      assert.ok(p.scrollTop <= base.maxScroll + p.extraBottom && p.scrollTop >= 0);
-    }
-  }
+test('rest of the file wider/taller: scrollbars are accounted for even though the declaration fits', () => {
+  const s = computeSize({ ...base, contentWidth: 200, contentHeight: 57, moreX: true, moreY: true });
+  assert.deepEqual(s, { width: 245, height: 132, hScroll: true, vScroll: true });
+});
+
+test('wide and tall: both scrollbars, capped both ways', () => {
+  const s = computeSize({ ...base, contentWidth: 1200, contentHeight: 5000 });
+  assert.deepEqual(s, { width: MAX_WIDTH, height: 800, hScroll: true, vScroll: true });
+});
+
+test('content that only just overflows because of the vertical scrollbar gets a horizontal one', () => {
+  const s = computeSize({ ...base, contentWidth: 560, contentHeight: 5000 });
+  assert.equal(s.width, MAX_WIDTH);
+  assert.ok(s.hScroll && s.vScroll);
 });
