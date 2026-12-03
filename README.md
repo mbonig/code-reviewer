@@ -1,3 +1,9 @@
+## Screenshots
+
+![code-reviewer showing main.ts with two symbols followed: NAME opens constants.ts and greet opens greet.ts, each joined to main.ts by a connection line](docs/screenshots/overview.png)
+
+The `samples/` module opened with `main.ts`, after clicking `NAME` and `greet` to open their definitions.
+
 
 ## Usage
 
