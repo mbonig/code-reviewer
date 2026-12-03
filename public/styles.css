@@ -6,7 +6,29 @@ body { background: #f4f5f7; color: #1f2328; }
   overflow: auto; box-sizing: border-box; padding: 8px 0;
   background: #fff; border-right: 1px solid #d0d7de; box-shadow: 2px 0 8px rgba(0,0,0,.08);
 }
-#canvas { margin-left: var(--panel-width); height: 100vh; }
+#canvas {
+  position: relative; overflow: hidden; margin-left: var(--panel-width); height: 100vh;
+  background-image: radial-gradient(circle, #b4bac2 1.5px, transparent 1.5px);
+  background-size: 50px 50px; background-position: -25px -25px; /* centre dots on the 50px grid intersections */
+}
+.window {
+  position: absolute; width: 400px; height: 400px; box-sizing: border-box;
+  display: flex; flex-direction: column; resize: both; overflow: hidden;
+  background: #fff; border: 1px solid #d0d7de; border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.18);
+}
+.titlebar {
+  display: flex; align-items: center; justify-content: space-between; flex: none;
+  padding: 6px 8px 6px 12px; background: #f6f8fa; border-bottom: 1px solid #d0d7de;
+  cursor: grab; user-select: none; touch-action: none;
+}
+.titlebar:active { cursor: grabbing; }
+.title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.close { border: 0; background: transparent; font-size: 18px; line-height: 1; width: 24px; height: 24px; border-radius: 6px; cursor: pointer; color: #57606a; }
+.close:hover { background: #ffebe9; color: #cf222e; }
+.window .body { flex: 1; margin: 0; padding: 10px 12px; overflow: auto; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; }
+.window .body code { background: none; padding: 0; white-space: pre; }
+.window .body.error-body { color: #cf222e; }
 ul { list-style: none; margin: 0; padding: 0; }
 ul ul { padding-left: 14px; }
 .node { display: block; padding: 2px 10px; cursor: default; white-space: nowrap; user-select: none; }

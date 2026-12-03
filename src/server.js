@@ -2,9 +2,17 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const MAX_FILE_SIZE = 1024 * 1024;
+const VENDOR_PREFIX = '/vendor/highlight.js/';
+let vendorDir;
+function getVendorDir() {
+  vendorDir ??= path.dirname(createRequire(import.meta.url).resolve('@highlightjs/cdn-assets/package.json'));
+  return vendorDir;
+}
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 function isInside(parent, child) {
@@ -51,6 +59,30 @@ export async function listDirectory(root, relPath = '') {
     .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) : a.type === 'directory' ? -1 : 1));
 }
 
+export async function readFileContent(root, relPath = '') {
+  const realRoot = await fs.realpath(root);
+  const target = path.resolve(realRoot, relPath);
+  if (!isInside(realRoot, target)) throw httpError(403, 'Path outside root');
+  let realTarget;
+  try {
+    realTarget = await fs.realpath(target);
+  } catch {
+    throw httpError(404, 'Not found');
+  }
+  if (!isInside(realRoot, realTarget)) throw httpError(403, 'Path outside root');
+  const stat = await fs.stat(realTarget);
+  if (!stat.isFile()) throw httpError(400, 'Not a file');
+  if (stat.size > MAX_FILE_SIZE) throw httpError(413, 'File too large');
+  const buf = await fs.readFile(realTarget);
+  if (buf.includes(0)) throw httpError(415, 'Binary file');
+  return {
+    name: path.basename(realTarget),
+    path: path.relative(realRoot, realTarget).split(path.sep).join('/'),
+    size: stat.size,
+    content: buf.toString('utf8'),
+  };
+}
+
 function httpError(status, message) {
   return Object.assign(new Error(message), { status });
 }
@@ -70,6 +102,22 @@ export function createServer(root) {
       if (url.pathname === '/api/tree') {
         const entries = await listDirectory(root, url.searchParams.get('path') ?? '');
         return send(res, 200, JSON.stringify(entries), 'application/json; charset=utf-8');
+      }
+      if (url.pathname === '/api/file') {
+        const file = await readFileContent(root, url.searchParams.get('path') ?? '');
+        return send(res, 200, JSON.stringify(file), 'application/json; charset=utf-8');
+      }
+      if (url.pathname.startsWith(VENDOR_PREFIX)) {
+        const sub = decodeURIComponent(url.pathname.slice(VENDOR_PREFIX.length));
+        const base = getVendorDir();
+        const file = path.join(base, path.normalize(sub));
+        const allowed = ['es', 'styles'].some((d) => isInside(path.join(base, d), file));
+        if (!allowed) return send(res, 403, 'Forbidden');
+        try {
+          return send(res, 200, await fs.readFile(file), MIME[path.extname(file)] ?? 'application/octet-stream');
+        } catch {
+          return send(res, 404, 'Not found');
+        }
       }
       let name = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
       const file = path.join(PUBLIC_DIR, path.normalize(name));

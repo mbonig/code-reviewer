@@ -3,9 +3,22 @@
   "version": "0.1.0",
   "description": "Local web UI with file access, launched from the CLI",
   "type": "module",
-  "bin": { "code-reviewer": "bin/code-reviewer.js" },
-  "files": ["bin", "src", "public"],
-  "engines": { "node": ">=18" },
-  "scripts": { "test": "node --test \"test/*.test.js\"" },
-  "license": "MIT"
+  "bin": {
+    "code-reviewer": "bin/code-reviewer.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "public"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@highlightjs/cdn-assets": "^11.12.0"
+  }
 }

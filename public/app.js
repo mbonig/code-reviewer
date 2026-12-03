@@ -1,3 +1,5 @@
+import { openFile } from './windows.js';
+
 const tree = document.getElementById('tree');
 
 async function load(path) {
@@ -18,6 +20,7 @@ function render(entries, ul) {
     row.append(icon, e.name);
     li.append(row);
     ul.append(li);
+    if (e.type === 'file') row.addEventListener('click', () => openFile(e));
     if (e.type === 'directory') {
       let children = null;
       let loaded = false;
