@@ -48,6 +48,21 @@ test('scroll offsets move the anchor', () => {
 
 test('linkPath is a cubic Bézier starting and ending at the endpoints', () => {
   const d = linkPath({ x1: 0, y1: 0, x2: 200, y2: 100, dir1: 1, dir2: -1 });
-  assert.ok(d.startsWith('M0 0C'));
-  assert.ok(d.endsWith('200 100'));
+  assert.ok(d.startsWith('M0 0H0C'));
+  assert.ok(d.endsWith('H200'));
+});
+
+test('endpoints report the window border each end exits through', () => {
+  const r = linkEndpoints(end(view(0)), end(view(400)));
+  assert.equal(r.bx1, 300); // source window right border
+  assert.equal(r.bx2, 400); // destination window left border
+  const l = linkEndpoints(end(view(400)), end(view(0)));
+  assert.equal(l.bx1, 400);
+  assert.equal(l.bx2, 300);
+});
+
+test('linkPath runs horizontally to the borders and curves only between them', () => {
+  const d = linkPath({ x1: 60, y1: 150, x2: 410, y2: 250, dir1: 1, dir2: -1, bx1: 300, bx2: 400 });
+  assert.ok(d.startsWith('M60 150H300C'));
+  assert.ok(d.includes('400 250H410'));
 });

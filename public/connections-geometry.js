@@ -27,12 +27,17 @@ export function linkEndpoints(src, dst) {
   };
   const a = end(src, side.src);
   const b = end(dst, side.dst);
-  return { x1: a.x, y1: a.y, x2: b.x, y2: b.y, dir1: side.src === 'right' ? 1 : -1, dir2: side.dst === 'left' ? -1 : 1 };
+  const dir1 = side.src === 'right' ? 1 : -1;
+  const dir2 = side.dst === 'left' ? -1 : 1;
+  // X of each window's border on the side the line leaves/enters through.
+  const border = (v, dir) => (dir > 0 ? v.left + v.w : v.left);
+  return { x1: a.x, y1: a.y, x2: b.x, y2: b.y, dir1, dir2, bx1: border(src.view, dir1), bx2: border(dst.view, dir2) };
 }
 
-// Cubic Bézier path with horizontal tangents leaving/entering each symbol.
-export function linkPath({ x1, y1, x2, y2, dir1, dir2 }) {
-  const k = Math.max(40, Math.abs(x2 - x1) / 2);
+// Straight horizontal run from the symbol to its window's border, a cubic Bézier with horizontal tangents between the
+// two borders, then a straight horizontal run from the destination window's border to the declaration.
+export function linkPath({ x1, y1, x2, y2, dir1, dir2, bx1 = x1, bx2 = x2 }) {
+  const k = Math.max(20, Math.abs(bx2 - bx1) / 2);
   const f = (n) => Math.round(n * 10) / 10;
-  return `M${f(x1)} ${f(y1)}C${f(x1 + dir1 * k)} ${f(y1)} ${f(x2 + dir2 * k)} ${f(y2)} ${f(x2)} ${f(y2)}`;
+  return `M${f(x1)} ${f(y1)}H${f(bx1)}C${f(bx1 + dir1 * k)} ${f(y1)} ${f(bx2 + dir2 * k)} ${f(y2)} ${f(bx2)} ${f(y2)}H${f(x2)}`;
 }
