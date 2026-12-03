@@ -2,69 +2,63 @@
   "version": 1,
   "windows": [
     {
-      "id": 1,
-      "path": "src/parser.js",
-      "x": 20,
-      "y": 14,
-      "width": 560,
-      "height": 1094,
-      "scrollTop": 337,
+      "id": 5,
+      "path": "samples/constants.ts",
+      "x": -426,
+      "y": -257,
+      "width": 400,
+      "height": 400,
+      "scrollTop": 0,
       "scrollLeft": 0
     },
     {
-      "id": 2,
-      "path": "src/parser.js",
-      "x": 605,
-      "y": 725,
-      "width": 527,
-      "height": 120,
-      "scrollTop": 310,
+      "id": 6,
+      "path": "samples/main.ts",
+      "x": -409,
+      "y": 210,
+      "width": 400,
+      "height": 400,
+      "scrollTop": 0,
       "scrollLeft": 0
     },
     {
-      "id": 3,
-      "path": "src/parser.js",
-      "x": 1152,
-      "y": 743,
-      "width": 600,
-      "height": 174,
-      "scrollTop": 160,
+      "id": 8,
+      "path": "samples/constants.ts",
+      "x": 58,
+      "y": 432,
+      "width": 240,
+      "height": 61,
+      "scrollTop": 10,
       "scrollLeft": 0
     },
     {
-      "id": 4,
-      "path": "src/parser.js",
-      "x": 747,
-      "y": 146,
-      "width": 600,
-      "height": 174,
-      "scrollTop": 591,
+      "id": 7,
+      "path": "samples/greet.ts",
+      "x": 69,
+      "y": 173,
+      "width": 368,
+      "height": 99,
+      "scrollTop": 10,
       "scrollLeft": 0
     }
   ],
   "links": [
     {
-      "src": 1,
-      "srcOffset": 1431,
-      "dst": 4,
-      "dstOffset": 930
+      "src": 6,
+      "srcOffset": 92,
+      "dst": 7,
+      "dstOffset": 16
     },
     {
-      "src": 1,
-      "srcOffset": 1812,
-      "dst": 2,
-      "dstOffset": 533
-    },
-    {
-      "src": 2,
-      "srcOffset": 561,
-      "dst": 3,
-      "dstOffset": 285
+      "src": 6,
+      "srcOffset": 98,
+      "dst": 8,
+      "dstOffset": 13
     }
   ],
   "viewport": {
-    "x": 297.84,
-    "y": 187.92,
-    "scale": 0.6526
+    "x": 791.95,
+    "y": 258.35,
+    "scale": 1.1276
   }
 }
