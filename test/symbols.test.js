@@ -240,3 +240,18 @@ test('definition extent includes export wrapper and covers whole file for module
   const m = await extent('ts/app.ts', 'u.helper', 0); // `u` -> namespace import of ./util -> whole module? name resolves via import
   assert.ok(m.declEndLine >= m.declStartLine);
 });
+
+test('callEnd marks the end of a call whose callee is the identifier', async () => {
+  const abs = path.join(root, 'ts/app.ts');
+  const text = files['ts/app.ts'];
+  const ids = await listIdentifiers(ctx, abs);
+  const callEnd = (name, nth = 0) => {
+    const i = ids.filter((x) => text.slice(x.start, x.end) === name)[nth];
+    return i.callEnd === undefined ? undefined : text.slice(i.start, i.callEnd);
+  };
+  assert.equal(callEnd('grow'), 'grow()'); // w.grow()
+  assert.equal(callEnd('helper'), 'helper(config)'); // u.helper(config): callee is the member's property
+  assert.equal(callEnd('h2', 1), 'h2(config)');
+  assert.equal(callEnd('w'), undefined); // receiver is not the callee
+  assert.equal(callEnd('u', 1), undefined);
+});

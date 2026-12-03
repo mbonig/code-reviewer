@@ -33,6 +33,7 @@ export function wrapSymbols(code, symbols) {
       span.dataset.start = sym.start;
       span.dataset.line = sym.line;
       span.dataset.col = sym.col;
+      if (sym.callEnd) span.dataset.callEnd = sym.callEnd;
       span.textContent = text.slice(a, b);
       frag.append(span);
       pos = b;

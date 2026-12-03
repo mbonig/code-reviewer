@@ -4,11 +4,12 @@ import { computeLeft, computeTop, computeSize, GAP, MAX_WIDTH } from './placemen
 import { pathColor } from './path-color.js';
 import { clampGeometry } from './geometry.js';
 import { scheduleSave } from './workspace.js';
+import { addLink, notifyMoved, removeLinksFor } from './connections.js';
 
 const canvas = document.getElementById('canvas');
 const MIN_W = 200;
 const MIN_H = 120;
-const windows = new Map(); // key -> element (key is the path, or path#<source window id> for same-file symbol windows)
+const windows = new Map(); // key -> element (key is the path for tree-opened windows, or path#<window id> for symbol-opened ones)
 let nextId = 1;
 let zCounter = 1;
 let opened = 0;
@@ -24,6 +25,7 @@ export function serializeWindows() {
 function save() {
   scheduleSave(serializeWindows);
 }
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function raise(el) {
   el.style.zIndex = ++zCounter;
@@ -40,6 +42,7 @@ function makeDraggable(el, handle) {
       const maxTop = Math.max(0, canvas.clientHeight - el.offsetHeight);
       el.style.left = Math.min(maxLeft, Math.max(0, startLeft + ev.clientX - startX)) + 'px';
       el.style.top = Math.min(maxTop, Math.max(0, startTop + ev.clientY - startY)) + 'px';
+      notifyMoved(el);
     };
     const up = () => {
       save();
@@ -118,19 +121,32 @@ async function onSymbolClick(sym, srcEl, srcEntry) {
   // Clicking a declaration resolves to itself: nothing to show (this behavior may change later).
   if (def.path === srcEntry.path && def.offset === Number(sym.dataset.start)) return;
   const symRect = sym.getBoundingClientRect();
-  openDefinition(def, srcEl, srcEntry, symRect.top);
+  openDefinition(def, srcEl, srcEntry, symRect.top, sym);
 }
 
 // Opens (or reuses) the window for a definition, aligned with the clicked symbol (viewport y `symTopViewport`).
-function openDefinition(def, srcEl, srcEntry, symTopViewport) {
-  const sameFile = def.path === srcEntry.path;
-  const key = sameFile ? `${def.path}#${srcEl.dataset.id}` : def.path;
-  const existing = windows.get(key);
-  if (existing) {
-    raise(existing);
-    scrollTo(existing, def.offset);
-    return;
+function openDefinition(def, srcEl, srcEntry, symTopViewport, sym) {
+  const animate = !reduceMotion.matches;
+  if (animate) {
+    sym.animate(
+      [{ boxShadow: '0 0 0 0 rgba(9, 105, 218, .7)', background: '#b6e3ff' }, { boxShadow: '0 0 0 9px rgba(9, 105, 218, 0)', background: 'transparent' }],
+      { duration: 500, easing: 'ease-out' },
+    );
   }
+  const connect = (dstEl) => {
+    const pre = dstEl.querySelector('pre');
+    const srcCode = srcEl.querySelector('code');
+    addLink({
+      key: `${srcEl.dataset.id}:${sym.dataset.start}>${dstEl.dataset.id}:${def.offset}`,
+      srcEl, dstEl,
+      src: symAnchor(srcEl.querySelector('pre'), srcCode, sym),
+      dst: declAnchor(pre, pre.querySelector('code'), def.offset),
+      srcColor: pathColor(srcEntry.path),
+      dstColor: pathColor(def.path),
+      animate,
+    });
+  };
+  const key = `${def.path}#${nextId}`; // always a new window, even if the file is already open
   const canvasRect = canvas.getBoundingClientRect();
   const srcRect = srcEl.getBoundingClientRect();
   const entry = { name: def.path.split('/').pop(), path: def.path };
@@ -142,6 +158,11 @@ function openDefinition(def, srcEl, srcEntry, symTopViewport) {
     frameDeclaration(el, def, symTopViewport - canvasRect.top, srcRect.right - canvasRect.left);
     el.style.visibility = '';
     flashLine(el.querySelector('pre'), el.querySelector('code'), def.offset);
+    if (animate) {
+      el.style.transformOrigin = 'left center';
+      el.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+    connect(el);
   }, { once: true });
   mount(el, key, entry);
 }
@@ -188,13 +209,55 @@ function frameDeclaration(el, def, symTop, srcRight) {
   el.style.top = computeTop(symTop, lineOffset) + 'px';
 }
 
-function scrollTo(el, offset) {
-  const pre = el.querySelector('pre');
-  const code = pre.querySelector('code');
-  const r = rectAtOffset(code, offset);
+let ascentCache = null;
+// Distance from the top of a text rect to the font baseline (the rect spans the font's ascent + descent).
+function baselineOffset(code) {
+  const font = getComputedStyle(code).font;
+  if (ascentCache?.font !== font) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = font;
+    ascentCache = { font, ascent: ctx.measureText('M').fontBoundingBoxAscent };
+  }
+  return ascentCache.ascent;
+}
+
+// Right edge of the text from `from` to the end of its line (trailing whitespace ignored), capped at `limit` when given.
+function endOfLine(code, from, limit) {
+  const text = code.textContent;
+  const nl = text.indexOf('\n', from);
+  let end = from + text.slice(from, nl < 0 ? text.length : nl).trimEnd().length;
+  if (limit && limit <= end) end = limit;
+  return end;
+}
+
+// x0/x1/y in the body's scroll-content coordinates (independent of window position and scroll); y is the text baseline.
+function anchor(pre, code, left, right, top) {
   const p = pre.getBoundingClientRect();
-  pre.scrollTop += r.top - p.top - pre.clientHeight / 3;
-  flashLine(pre, code, offset);
+  return { x0: left - p.left + pre.scrollLeft, x1: right - p.left + pre.scrollLeft, y: top + baselineOffset(code) - p.top + pre.scrollTop };
+}
+
+// Clicked symbol: when it is being called, the line leaves after the closing parenthesis (but stays on the symbol's
+// line, ending at the line's last character for calls spanning several lines).
+function symAnchor(pre, code, sym) {
+  const r = sym.getBoundingClientRect();
+  const symEnd = Number(sym.dataset.start) + sym.textContent.length;
+  const callEnd = Number(sym.dataset.callEnd) || symEnd;
+  const lineEnd = endOfLine(code, symEnd);
+  const end = Math.max(symEnd, Math.min(callEnd, lineEnd));
+  const right = end > symEnd ? rectAtOffset(code, end - 1).right : r.right;
+  return anchor(pre, code, r.left, right, r.top);
+}
+
+// Declaration: from the first character of its line (so `export function name` is entered before `export`, not
+// through it) to the end of that line.
+function declAnchor(pre, code, offset) {
+  const text = code.textContent;
+  let start = text.lastIndexOf('\n', offset - 1) + 1;
+  while (start < offset && /[ \t]/.test(text[start])) start++;
+  const a = rectAtOffset(code, start);
+  const end = endOfLine(code, offset);
+  const right = end > start ? rectAtOffset(code, end - 1).right : a.right;
+  return anchor(pre, code, a.left, right, rectAtOffset(code, offset).top);
 }
 
 function createWindow(entry, key) {
@@ -217,6 +280,7 @@ function createWindow(entry, key) {
   close.textContent = '×';
   close.addEventListener('click', () => {
     windows.delete(key);
+    removeLinksFor(el);
     el.remove();
     save();
   });
@@ -272,7 +336,7 @@ export async function restoreWindows(saved) {
   const canvasW = canvas.clientWidth, canvasH = canvas.clientHeight;
   await Promise.all(saved.windows.map(async (w) => {
     const entry = { name: w.path.split('/').pop(), path: w.path };
-    const key = windows.has(w.path) ? `${w.path}#r${nextId}` : w.path;
+    const key = windows.has(w.path) ? `${w.path}#${nextId}` : w.path;
     const el = createWindow(entry, key);
     const g = clampGeometry(w, canvasW, canvasH, MIN_W, MIN_H);
     Object.assign(el.style, { left: g.x + 'px', top: g.y + 'px', width: g.width + 'px', height: g.height + 'px' });
