@@ -179,6 +179,22 @@ function lineStart(text, index) {
   return text.lastIndexOf('\n', index - 1) + 1;
 }
 
+const CALLS = { call_expression: 'function', call: 'function', new_expression: 'constructor', macro_invocation: 'macro' };
+
+// If the identifier is the callee of a call (`a.b.name<T>(args)`), returns the end index of the whole call.
+function callEndOf(n) {
+  let cur = n;
+  for (let p = cur.parent; p; cur = p, p = cur.parent) {
+    const field = CALLS[p.type];
+    if (field) return p.childForFieldName(field)?.id === cur.id ? p.endIndex : null;
+    const last = p.child(p.childCount - 1);
+    const isMember = last?.id === cur.id && p.type !== 'arguments' && /member|attribute|field|scoped|path|selector/.test(p.type);
+    const isGeneric = p.type === 'generic_function' && p.childForFieldName('function')?.id === cur.id;
+    if (!isMember && !isGeneric) return null;
+  }
+  return null;
+}
+
 // Lists the clickable identifier occurrences of a file. Returns [] for unsupported languages.
 export async function listIdentifiers(ctx, abs) {
   if (!grammarFor(abs)) return [];
@@ -189,7 +205,10 @@ export async function listIdentifiers(ctx, abs) {
   const walk = (n) => {
     if (identTypes.has(n.type)) {
       if (n.endIndex > n.startIndex) {
-        out.push({ start: n.startIndex, end: n.endIndex, line: n.startPosition.row + 1, col: n.startIndex - lineStart(parsed.text, n.startIndex) + 1 });
+        const sym = { start: n.startIndex, end: n.endIndex, line: n.startPosition.row + 1, col: n.startIndex - lineStart(parsed.text, n.startIndex) + 1 };
+        const callEnd = callEndOf(n);
+        if (callEnd) sym.callEnd = callEnd; // end of `name(...)` when the identifier is being called
+        out.push(sym);
       }
       return;
     }
