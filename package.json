@@ -1,5 +1,5 @@
 {
-  "name": "code-reviewer",
+  "name": "@matthewbonig/code-reviewer",
   "version": "0.1.0",
   "description": "Local web UI with file access, launched from the CLI",
   "type": "module",
@@ -18,6 +18,17 @@
     "test": "node --test \"test/*.test.js\""
   },
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mbonig/code-reviewer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mbonig/code-reviewer/issues"
+  },
+  "homepage": "https://github.com/mbonig/code-reviewer#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "dependencies": {
     "@highlightjs/cdn-assets": "^11.12.0",
     "@vscode/tree-sitter-wasm": "^0.3.1",

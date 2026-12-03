@@ -8,7 +8,7 @@ The `samples/` module opened with `main.ts`, after clicking `NAME` and `greet` t
 ## Usage
 
 ```sh
-npx code-reviewer [directory] [--port N] [--no-open]
+npx @matthewbonig/code-reviewer [directory] [--port N] [--no-open]
 # or
 npm i -g code-reviewer && code-reviewer [directory]
 ```
@@ -28,3 +28,11 @@ The canvas is unbounded. Pan by dragging empty canvas (or one finger on touch), 
 Canvas state is stored in `.code-reviewer/workspace.json` at the root of the served project. For now it records each open file window's path, position, and size, and the windows are restored when the page reloads. The file is pretty-printed JSON with a `version`, and unknown top-level keys are preserved, so future state (notes, lines, annotations) can live alongside the windows.
 
 The `.code-reviewer/` directory is meant to be committed and shared with the project, so it is not git-ignored. If you later keep per-user or ephemeral files there, ignore them by pattern, e.g. `.code-reviewer/*.local.*` in your `.gitignore`.
+
+## Releasing
+
+Pushes to `main` run `.github/workflows/publish.yml`, which installs, tests and publishes
+`@matthewbonig/code-reviewer` to npmjs. To cut a release, bump `version` in `package.json`
+in your PR; if that version is already on npm the publish step is skipped. The workflow
+needs an `NPM_TOKEN` repository secret (an npm automation token with publish rights to the
+`@matthewbonig` scope).
