@@ -14,7 +14,7 @@ body { background: #f4f5f7; color: #1f2328; }
 .window {
   position: absolute; width: 400px; height: 400px; box-sizing: border-box;
   display: flex; flex-direction: column; resize: both; overflow: hidden;
-  background: #fff; border: 1px solid #d0d7de; border-radius: 10px;
+  background: #fff; border: 3px solid var(--window-color, #d0d7de); border-radius: 10px;
   box-shadow: 0 4px 16px rgba(0,0,0,.18);
 }
 .titlebar {

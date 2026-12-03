@@ -1,6 +1,7 @@
 import { highlight } from './highlight.js';
 import { wrapSymbols, rectAtOffset } from './symbols.js';
 import { computePlacement } from './placement.js';
+import { pathColor } from './path-color.js';
 
 const canvas = document.getElementById('canvas');
 const MIN_W = 200;
@@ -159,6 +160,7 @@ function createWindow(entry, key) {
   const el = document.createElement('div');
   el.className = 'window';
   el.dataset.id = nextId++;
+  el.style.setProperty('--window-color', pathColor(entry.path));
 
   const title = document.createElement('div');
   title.className = 'titlebar';
