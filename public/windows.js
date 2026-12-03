@@ -2,6 +2,8 @@ import { highlight } from './highlight.js';
 import { wrapSymbols, rectAtOffset } from './symbols.js';
 import { computePlacement } from './placement.js';
 import { pathColor } from './path-color.js';
+import { clampGeometry } from './geometry.js';
+import { scheduleSave } from './workspace.js';
 
 const canvas = document.getElementById('canvas');
 const MIN_W = 200;
@@ -10,6 +12,18 @@ const windows = new Map(); // key -> element (key is the path, or path#<source w
 let nextId = 1;
 let zCounter = 1;
 let opened = 0;
+
+// Current layout of all windows, back to front.
+export function serializeWindows() {
+  return [...windows.values()]
+    .filter((el) => el.style.visibility !== 'hidden') // definition windows are saved once placed
+    .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex))
+    .map((el) => ({ path: el.dataset.path, x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight, scrollTop: Math.round(el.querySelector('pre').scrollTop), scrollLeft: Math.round(el.querySelector('pre').scrollLeft) }));
+}
+
+function save() {
+  scheduleSave(serializeWindows);
+}
 
 function raise(el) {
   el.style.zIndex = ++zCounter;
@@ -28,6 +42,7 @@ function makeDraggable(el, handle) {
       el.style.top = Math.min(maxTop, Math.max(0, startTop + ev.clientY - startY)) + 'px';
     };
     const up = () => {
+      save();
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', up);
       handle.removeEventListener('pointercancel', up);
@@ -49,11 +64,13 @@ async function fill(code, entry) {
     const res = await fetch('/api/file?path=' + encodeURIComponent(entry.path));
     if (!res.ok) {
       const reasons = { 413: 'File is too large to display.', 415: 'Binary file cannot be displayed.' };
-      return showError(code, reasons[res.status] ?? `Cannot load file (${res.status}).`);
+      showError(code, reasons[res.status] ?? `Cannot load file (${res.status}).`);
+      return res.status === 404 ? 'missing' : 'error';
     }
     file = await res.json();
   } catch {
-    return showError(code, 'Cannot load file.');
+    showError(code, 'Cannot load file.');
+    return 'error';
   }
   code.textContent = file.content; // plain text first, never interpreted as HTML
   const symbols = fetch('/api/symbols?path=' + encodeURIComponent(entry.path)).then((r) => (r.ok ? r.json() : [])).catch(() => []);
@@ -65,6 +82,7 @@ async function fill(code, entry) {
   }
   const list = await symbols;
   if (code.textContent === file.content) wrapSymbols(code, list); // ranges are offsets into the original text
+  return 'ok';
 }
 
 function toast(message) {
@@ -160,6 +178,7 @@ function createWindow(entry, key) {
   const el = document.createElement('div');
   el.className = 'window';
   el.dataset.id = nextId++;
+  el.dataset.path = entry.path;
   el.style.setProperty('--window-color', pathColor(entry.path));
 
   const title = document.createElement('div');
@@ -176,6 +195,7 @@ function createWindow(entry, key) {
   close.addEventListener('click', () => {
     windows.delete(key);
     el.remove();
+    save();
   });
   title.append(name, close);
 
@@ -184,6 +204,7 @@ function createWindow(entry, key) {
   const code = document.createElement('code');
   code.textContent = 'Loading…';
   pre.append(code);
+  pre.addEventListener('scroll', save, { passive: true });
   pre.addEventListener('click', (e) => {
     const sym = e.target.closest?.('.sym');
     if (!sym || window.getSelection().toString()) return; // ignore clicks that end a text selection
@@ -195,6 +216,11 @@ function createWindow(entry, key) {
   el.style.minHeight = MIN_H + 'px';
   el.addEventListener('pointerdown', () => raise(el));
   makeDraggable(el, title);
+  let observed = false;
+  new ResizeObserver(() => {
+    if (observed) save(); // the first callback is the initial size, not a user resize
+    observed = true;
+  }).observe(el);
   return el;
 }
 
@@ -202,7 +228,10 @@ function mount(el, key, entry) {
   raise(el);
   canvas.append(el);
   windows.set(key, el);
-  fill(el.querySelector('code'), entry).finally(() => el.dispatchEvent(new Event('filled')));
+  el.addEventListener('filled', save, { once: true }); // registered after placement listeners, so it sees final geometry
+  const filled = fill(el.querySelector('code'), entry);
+  filled.finally(() => el.dispatchEvent(new Event('filled')));
+  return filled;
 }
 
 export function openFile(entry) {
@@ -213,4 +242,28 @@ export function openFile(entry) {
   el.style.left = offset + 'px';
   el.style.top = offset + 'px';
   mount(el, entry.path, entry);
+}
+
+// Reopens windows saved in the workspace at their saved geometry. Files that no longer exist are dropped.
+export async function restoreWindows(saved) {
+  const canvasW = canvas.clientWidth, canvasH = canvas.clientHeight;
+  await Promise.all(saved.windows.map(async (w) => {
+    const entry = { name: w.path.split('/').pop(), path: w.path };
+    const key = windows.has(w.path) ? `${w.path}#r${nextId}` : w.path;
+    const el = createWindow(entry, key);
+    const g = clampGeometry(w, canvasW, canvasH, MIN_W, MIN_H);
+    Object.assign(el.style, { left: g.x + 'px', top: g.y + 'px', width: g.width + 'px', height: g.height + 'px' });
+    el.dataset.scrollTop = w.scrollTop ?? 0;
+    el.dataset.scrollLeft = w.scrollLeft ?? 0;
+    el.style.visibility = 'hidden'; // keeps the canvas free of missing files until we know
+    if ((await mount(el, key, entry)) === 'missing') {
+      windows.delete(key);
+      el.remove();
+    } else {
+      const pre = el.querySelector('pre');
+      pre.scrollTop = Number(el.dataset.scrollTop);
+      pre.scrollLeft = Number(el.dataset.scrollLeft);
+      el.style.visibility = '';
+    }
+  }));
 }

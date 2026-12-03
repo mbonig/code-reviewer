@@ -12,3 +12,9 @@ Serves a local web UI (127.0.0.1 only, default port 3000) showing the directory 
 ### Following symbols
 
 In an open file window, identifiers (found by parsing the file with tree-sitter) are clickable. Clicking one opens the file that defines it in a new window 25px to the right, scrolled so the declaration sits at the same height as the symbol you clicked. Definitions are resolved with scope rules and by following imports and re-exports for TypeScript/JavaScript, Python and Rust. Symbols from outside the opened directory (packages, the standard library) are not resolved, and for method calls the receiver's type is only inferred from annotations, constructor calls and `Type::new()`-style functions returning `Self`.
+
+### Workspace config
+
+Canvas state is stored in `.code-reviewer/workspace.json` at the root of the served project. For now it records each open file window's path, position, and size, and the windows are restored when the page reloads. The file is pretty-printed JSON with a `version`, and unknown top-level keys are preserved, so future state (notes, lines, annotations) can live alongside the windows.
+
+The `.code-reviewer/` directory is meant to be committed and shared with the project, so it is not git-ignored. If you later keep per-user or ephemeral files there, ignore them by pattern, e.g. `.code-reviewer/*.local.*` in your `.gitignore`.
