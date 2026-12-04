@@ -50,6 +50,21 @@ export function serializeState() {
 function save() {
   scheduleSave(serializeState);
 }
+
+function closeWindow(key, el) {
+  windows.delete(key);
+  removeLinksFor(el);
+  el.remove();
+}
+
+export const windowCount = () => windows.size;
+
+// Closes every window and link, stops watching their files, and saves the empty state.
+export function clearAll() {
+  for (const [key, el] of [...windows]) closeWindow(key, el);
+  syncWatch();
+  save();
+}
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function raise(el) {
@@ -404,9 +419,7 @@ function createWindow(entry, key) {
   close.setAttribute('aria-label', 'Close ' + entry.name);
   close.textContent = '×';
   close.addEventListener('click', () => {
-    windows.delete(key);
-    removeLinksFor(el);
-    el.remove();
+    closeWindow(key, el);
     syncWatch();
     save();
   });

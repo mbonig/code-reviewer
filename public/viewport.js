@@ -101,6 +101,10 @@ toolbar.append(
   button('Fit all windows', 'Fit', 'Fit all windows (0)', fit, 'wide'),
   button('Center on windows', 'Center', 'Center on all windows', center, 'wide'),
 );
+// Lets other modules add toolbar buttons without viewport.js importing them.
+export function addToolbarButton(label, text, title, handler, cls = '') {
+  toolbar.append(button(label, text, title, handler, cls));
+}
 canvas.append(toolbar);
 toolbar.addEventListener('pointerdown', (e) => e.stopPropagation());
 

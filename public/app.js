@@ -1,5 +1,5 @@
-import { openFile, restoreWindows, serializeState, windowBounds } from "./windows.js";
-import { restoreView, onViewChange, setBoundsProvider } from "./viewport.js";
+import { openFile, restoreWindows, serializeState, windowBounds, clearAll, windowCount } from "./windows.js";
+import { restoreView, onViewChange, setBoundsProvider, addToolbarButton } from "./viewport.js";
 import "./recipe.js";
 import { initSearch } from "./search.js";
 import { loadWorkspace, enableSaving, scheduleSave } from "./workspace.js";
@@ -66,6 +66,19 @@ try {
 }
 
 setBoundsProvider(windowBounds);
+
+function confirmClear() {
+  if (windowCount() === 0) return;
+  if (window.confirm('Close all windows and remove all links?')) clearAll();
+}
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+addToolbarButton('Clear all windows', 'Clear', `Clear all windows and links (${isMac ? 'Cmd' : 'Ctrl'}-Shift-A)`, confirmClear, 'wide');
+window.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || e.key.toLowerCase() !== 'a') return;
+  if (e.target.closest?.('input, textarea, [contenteditable]')) return;
+  e.preventDefault();
+  confirmClear();
+});
 onViewChange(() => scheduleSave(serializeState));
 
 try {
