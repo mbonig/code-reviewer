@@ -17,7 +17,7 @@ The canvas (`#world` inside `#canvas`) holds absolutely positioned `.window` ele
 
 ## Decisions
 
-**1. Window provenance fields.** Each window gets `origin: 'file' | 'symbol-search'` and, for symbol search, `symbol: string`, persisted in workspace.json (validated as optional). Tree click and definition click set `file`. Missing `origin` on restore means `file`. Alternative: infer from content — rejected, unreliable. Ids already encode creation order; restored windows keep their saved ids, so ordering survives reload.
+**1. Window provenance.** Symbol search (merged on main) stores `searchSymbol` on windows it opens and persists it. Origin is derived from that: `searchSymbol` present → `symbol-search` with `searchSymbol.name`, otherwise `file`. Nothing new is persisted in the workspace; recipe files record the derived `origin` and `symbol`. Ids already encode creation order and survive reload.
 
 **2. Pure logic in testable modules.** `public/recipe-geometry.js` (rect normalization, containment, corner-resize) and `public/recipe-naming.js` (default name, sanitize, suffix suggestion) are DOM-free and unit-tested like the existing `*-geometry` tests. The server re-validates names and uniqueness independently.
 
@@ -42,7 +42,6 @@ Window positions are stored relative to the rect's top-left so a future load can
 
 ## Risks / Trade-offs
 
-- [Symbol-search branch lands with a different field shape] → The field is small and documented in the `window-origin` spec; adjust on merge.
 - [Case-insensitive collisions on some filesystems] → Compare names case-insensitively on both client and server.
 - [Partial-overlap windows silently excluded] → Highlight member windows live while the rect is adjusted.
 - [Sanitized name differs from what was typed or from the raw path] → The default is shown in an editable field before saving, and the success toast shows the final saved name.

@@ -141,3 +141,15 @@ test('PUT: accepts an optional viewport and rejects invalid ones', async () => {
     server.close();
   }
 });
+
+test('window searchSymbol round-trips through the workspace file', async () => {
+  const { root } = mkRoot();
+  const { server, url } = await startServer({ root, port: 0 });
+  try {
+    const searchSymbol = { name: 'handleRequest', kind: 'function', line: 3, offset: 42 };
+    assert.equal((await put(url, { version: 1, windows: [{ ...win, searchSymbol }] })).status, 204);
+    assert.deepEqual((await (await fetch(`${url}/api/workspace`)).json()).windows[0].searchSymbol, searchSymbol);
+  } finally {
+    server.close();
+  }
+});

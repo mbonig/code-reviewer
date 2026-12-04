@@ -12,7 +12,7 @@ Reviewers build up a useful arrangement of file windows on the canvas (e.g. a ha
   - Otherwise, the file path of the earliest-created member window.
 - Recipe names are unique per project and valid filenames. The default is sanitized for filename safety. If the name is already used, the UI suggests the name with a one-word fun suffix (Ubuntu-release style, e.g. `Jammy`) that makes it unique.
 - Recipes are stored one per file at `.code-reviewer/recipes/<name>.json`.
-- Windows record how they were opened (`origin`: `file` or `symbol-search`, plus `symbol` when applicable) so default naming can work. Windows opened by tree click or definition click are `file`; the upcoming symbol-search work will set `symbol-search`. Existing workspace files without `origin` are treated as `file`.
+- Windows opened from symbol search (identified by their persisted `searchSymbol`) count as `symbol-search` for default naming; all others are `file`. Recipes record the derived `origin` and `symbol`.
 - Loading recipes is out of scope (follow-up change).
 
 ## Capabilities
@@ -20,7 +20,7 @@ Reviewers build up a useful arrangement of file windows on the canvas (e.g. a ha
 ### New Capabilities
 - `recipe-creation`: selecting a group of canvas windows with a drawn, adjustable rectangle and naming it, including default-name and unique-name rules.
 - `recipe-storage`: server API and on-disk format for recipes in `.code-reviewer/recipes/`, including filename validity and uniqueness checks.
-- `window-origin`: windows record and persist how they were opened (`origin`, optional `symbol`) so creation provenance survives reload.
+- `window-origin`: how a window's origin is derived (from `searchSymbol`) and recorded in recipes.
 
 ### Modified Capabilities
 <!-- none: the persisted window fields are additive and the base window-layout spec is not in openspec/specs -->

@@ -22,17 +22,17 @@ export function serializeWindows() {
   return [...windows.values()]
     .filter((el) => el.style.visibility !== 'hidden') // definition windows are saved once placed
     .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex))
-    .map((el) => ({ id: Number(el.dataset.id), path: el.dataset.path, ...originOf(el), x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight, scrollTop: Math.round(el.querySelector('pre').scrollTop), scrollLeft: Math.round(el.querySelector('pre').scrollLeft) }));
+    .map((el) => ({ id: Number(el.dataset.id), path: el.dataset.path, x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight, scrollTop: Math.round(el.querySelector('pre').scrollTop), scrollLeft: Math.round(el.querySelector('pre').scrollLeft), ...(el._entry.searchSymbol && { searchSymbol: el._entry.searchSymbol }) }));
 }
 
-// How the window was opened: { origin: 'file' | 'symbol-search', symbol? }.
-function originOf(el) {
-  return el._origin === 'symbol-search' && el._symbol ? { origin: 'symbol-search', symbol: el._symbol } : { origin: 'file' };
-}
+// How the window was opened, derived from the search symbol that main persists on symbol-search windows.
+const originOf = (el) => (el._entry.searchSymbol ? { origin: 'symbol-search', symbol: el._entry.searchSymbol.name } : { origin: 'file', symbol: null });
+
+const windowEl = (id) => [...windows.values()].find((el) => Number(el.dataset.id) === id);
 
 // Visible windows as recipe candidates: id (creation order), provenance, geometry and bounds in world coordinates.
 export function recipeWindows() {
-  return serializeWindows().map((w) => ({ ...w, left: w.x, top: w.y, right: w.x + w.width, bottom: w.y + w.height }));
+  return serializeWindows().map((w) => ({ ...w, ...originOf(windowEl(w.id)), left: w.x, top: w.y, right: w.x + w.width, bottom: w.y + w.height }));
 }
 
 // Marks the windows with the given ids as part of the current recipe selection.
@@ -370,8 +370,6 @@ function createWindow(entry, key) {
   el.dataset.id = nextId++;
   el.dataset.path = entry.path;
   el._entry = entry;
-  el._origin = entry.origin === 'symbol-search' ? 'symbol-search' : 'file'; // missing/unknown origin means 'file'
-  el._symbol = typeof entry.symbol === 'string' ? entry.symbol : null;
   el.style.setProperty('--window-color', pathColor(entry.path));
 
   const title = document.createElement('div');
@@ -445,6 +443,28 @@ export function openFile(entry) {
   mount(el, entry.path, entry);
 }
 
+// Opens a new window for a search-result symbol: scrolled to the declaration at `symbol.offset` and flashed. The
+// symbol ({ name, kind, line, offset }) is kept on the window definition as `searchSymbol`.
+export function openFileAt(entry, symbol) {
+  const withSymbol = { ...entry, searchSymbol: { name: symbol.name, kind: symbol.kind, line: symbol.line, offset: symbol.offset } };
+  const key = `${entry.path}#${nextId}`;
+  const el = createWindow(withSymbol, key);
+  const offset = (opened++ % 10) * 30 + 20;
+  const r = canvas.getBoundingClientRect();
+  const origin = clientToWorld(r.left + offset, r.top + offset);
+  el.style.left = Math.round(origin.x) + 'px';
+  el.style.top = Math.round(origin.y) + 'px';
+  el.addEventListener('filled', () => {
+    const pre = el.querySelector('pre');
+    const code = el.querySelector('code');
+    if (!(symbol.offset >= 0 && symbol.offset < code.textContent.length)) return;
+    pre.scrollTop += (rectAtOffset(code, symbol.offset).top - pre.getBoundingClientRect().top) / getScale() - 40;
+    flashLine(pre, code, symbol.offset);
+    save();
+  }, { once: true });
+  mount(el, key, withSymbol);
+}
+
 // Bounding box of all visible windows in world coordinates, or null when there are none.
 export function windowBounds() {
   let b = null;
@@ -460,7 +480,9 @@ export function windowBounds() {
 export async function restoreWindows(saved) {
   const restored = new Map(); // saved window id -> element
   await Promise.all(saved.windows.map(async (w) => {
-    const entry = { name: w.path.split('/').pop(), path: w.path, origin: w.origin, symbol: w.symbol };
+    const entry = { name: w.path.split('/').pop(), path: w.path };
+    const ss = w.searchSymbol;
+    if (ss && typeof ss === 'object' && typeof ss.name === 'string') entry.searchSymbol = ss; // malformed values are ignored
     const key = windows.has(w.path) ? `${w.path}#${nextId}` : w.path;
     const el = createWindow(entry, key);
     const g = clampGeometry(w, MIN_W, MIN_H);

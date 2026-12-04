@@ -1,9 +1,11 @@
 import { openFile, restoreWindows, serializeState, windowBounds } from "./windows.js";
 import { restoreView, onViewChange, setBoundsProvider } from "./viewport.js";
 import "./recipe.js";
+import { initSearch } from "./search.js";
 import { loadWorkspace, enableSaving, scheduleSave } from "./workspace.js";
 
 const tree = document.getElementById('tree');
+initSearch(document.getElementById('search-button'));
 
 async function load(path) {
   const res = await fetch('/api/tree?path=' + encodeURIComponent(path));

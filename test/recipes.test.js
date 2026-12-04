@@ -76,17 +76,16 @@ test('duplicate names (case-insensitive) respond 409 and keep the original', asy
   }
 });
 
-test('workspace accepts window origin and rejects unknown values', async () => {
+test('recipe windows accept origin/symbol and reject unknown values', async () => {
   const { root } = mkRoot();
   const { server, url } = await startServer({ root, port: 0 });
   const w = { path: 'a.js', x: 1, y: 2, width: 300, height: 200 };
-  const putWs = (win) => fetch(`${url}/api/workspace`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ version: 1, windows: [win] }) });
+  const body = (win) => ({ version: 1, windows: [win] });
   try {
-    assert.equal((await putWs({ ...w, origin: 'symbol-search', symbol: 'listPlayers' })).status, 204);
-    assert.equal((await putWs({ ...w, origin: 'file' })).status, 204);
-    assert.equal((await putWs(w)).status, 204);
-    assert.equal((await putWs({ ...w, origin: 'bogus' })).status, 400);
-    assert.equal((await putWs({ ...w, symbol: 5 })).status, 400);
+    assert.equal((await put(url, 'a', body({ ...w, origin: 'symbol-search', symbol: 'listPlayers' }))).status, 204);
+    assert.equal((await put(url, 'b', body({ ...w, origin: 'file' }))).status, 204);
+    assert.equal((await put(url, 'c', body({ ...w, origin: 'bogus' }))).status, 400);
+    assert.equal((await put(url, 'd', body({ ...w, symbol: 5 }))).status, 400);
   } finally {
     server.close();
   }
