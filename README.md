@@ -33,6 +33,6 @@ The `.code-reviewer/` directory is meant to be committed and shared with the pro
 
 Pushes to `main` run `.github/workflows/publish.yml`, which installs, tests and publishes
 `@matthewbonig/code-reviewer` to npmjs. To cut a release, bump `version` in `package.json`
-in your PR; if that version is already on npm the publish step is skipped. The workflow
-needs an `NPM_TOKEN` repository secret (an npm automation token with publish rights to the
-`@matthewbonig` scope).
+in your PR; if that version is already on npm the publish step is skipped. Publishing uses
+npm trusted publishing (GitHub OIDC), so no npm token is stored in the repo; the package's
+Trusted Publisher on npmjs must point at `mbonig/code-reviewer` and `publish.yml`.
