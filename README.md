@@ -19,6 +19,8 @@ Serves a local web UI (127.0.0.1 only, default port 3000) showing the directory 
 
 In an open file window, identifiers (found by parsing the file with tree-sitter) are clickable. Clicking one opens the file that defines it in a new window 25px to the right, scrolled so the declaration sits at the same height as the symbol you clicked. Definitions are resolved with scope rules and by following imports and re-exports for TypeScript/JavaScript, Python and Rust. Symbols from outside the opened directory (packages, the standard library) are not resolved, and for method calls the receiver's type is only inferred from annotations, constructor calls and `Type::new()`-style functions returning `Self`.
 
+Hold **Cmd, Ctrl or Option** while clicking a symbol to re-frame that same window on the symbol's declaration instead (resized and scrolled like a new definition window, with at least 5 lines above and 10 below the symbol). It only applies when the definition is in the same file; otherwise the click opens a new window as usual.
+
 ### Zooming and panning
 
 The canvas is unbounded. Pan by dragging empty canvas (or one finger on touch), with the arrow keys (Shift for bigger steps), or with a trackpad two-finger scroll. Zoom (10%–400%) with Ctrl/Cmd + wheel or trackpad pinch, a mouse wheel over empty canvas, two-finger pinch on touch, or `+` / `-`; `0` fits everything. Arrow and zoom keys work while the canvas has focus (click empty canvas), not inside a code window. The buttons at the bottom right zoom in/out, **Fit** all windows (never beyond 100%), **Center** on them at the current zoom, and the percentage resets zoom to 100%. The view is saved in the workspace file.

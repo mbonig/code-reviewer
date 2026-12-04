@@ -48,3 +48,19 @@ test('content that only just overflows because of the vertical scrollbar gets a 
   assert.equal(s.width, MAX_WIDTH);
   assert.ok(s.hScroll && s.vScroll);
 });
+
+import { contextRange } from '../public/placement.js';
+
+test('contextRange widens a one-line declaration to 5 above and 10 below', () => {
+  assert.deepEqual(contextRange({ declStartLine: 50, declEndLine: 50, symLine: 50, totalLines: 200 }), { startLine: 45, endLine: 60 });
+});
+
+test('contextRange keeps a long declaration whole, with 5 lines above it', () => {
+  assert.deepEqual(contextRange({ declStartLine: 50, declEndLine: 89, symLine: 50, totalLines: 200 }), { startLine: 45, endLine: 89 });
+});
+
+test('contextRange clamps to the file', () => {
+  assert.deepEqual(contextRange({ declStartLine: 2, declEndLine: 2, symLine: 2, totalLines: 200 }), { startLine: 1, endLine: 12 });
+  assert.deepEqual(contextRange({ declStartLine: 198, declEndLine: 198, symLine: 198, totalLines: 200 }), { startLine: 193, endLine: 200 });
+  assert.deepEqual(contextRange({ declStartLine: 1, declEndLine: 1, symLine: 1, totalLines: 3 }), { startLine: 1, endLine: 3 });
+});

@@ -1,6 +1,6 @@
 import { highlight } from './highlight.js';
 import { wrapSymbols, rectAtOffset, rightEdgeOfRange } from './symbols.js';
-import { computeLeft, computeTop, computeSize, GAP, MAX_WIDTH } from './placement.js';
+import { computeLeft, computeTop, computeSize, contextRange, GAP, MAX_WIDTH } from './placement.js';
 import { pathColor } from './path-color.js';
 import { clampGeometry } from './geometry.js';
 import { scheduleSave } from './workspace.js';
@@ -205,7 +205,7 @@ function flashLine(pre, code, offset) {
   band.addEventListener('animationend', () => band.remove());
 }
 
-async function onSymbolClick(sym, srcEl, srcEntry) {
+async function onSymbolClick(sym, srcEl, srcEntry, modifier = false) {
   let res;
   try {
     res = await fetch(`/api/definition?path=${encodeURIComponent(srcEntry.path)}&line=${sym.dataset.line}&col=${sym.dataset.col}`);
@@ -214,6 +214,7 @@ async function onSymbolClick(sym, srcEl, srcEntry) {
   }
   if (!res.ok) return toast(res.status === 404 ? `Definition of “${sym.textContent}” not found.` : 'Definition lookup failed.');
   const def = await res.json();
+  if (modifier && def.path === srcEntry.path) return reframeWindow(srcEl, def);
   // Clicking a declaration resolves to itself: nothing to show (this behavior may change later).
   if (def.path === srcEntry.path && def.offset === Number(sym.dataset.start)) return;
   const symRect = sym.getBoundingClientRect();
@@ -271,6 +272,7 @@ function connectSymbol(srcEl, sym, dstEl, dstOffset, animate) {
 
 // Sizes and scrolls a freshly filled definition window so it shows exactly the declaration's lines, and positions
 // it so the declaration's first line is level with the clicked symbol (`symTop`, canvas coordinates).
+// With `symTop`/`srcRight` omitted the window keeps its position (re-framing an open window).
 function frameDeclaration(el, def, symTop, srcRight) {
   const pre = el.querySelector('pre');
   const code = pre.querySelector('code');
@@ -308,8 +310,26 @@ function frameDeclaration(el, def, symTop, srcRight) {
   pre.scrollLeft = 0;
   pre.scrollTop = padTop + (def.declStartLine - 1) * lineHeight; // first declaration line at the top edge of the body
   const lineOffset = (rectAtOffset(code, def.declStart).top - el.getBoundingClientRect().top) / s;
+  if (symTop === undefined) return;
   el.style.left = computeLeft(srcRight) + 'px';
   el.style.top = computeTop(symTop, lineOffset) + 'px';
+}
+
+// Re-frames an open window on a declaration in its own file, like a new definition window but keeping its position,
+// with at least CONTEXT_ABOVE lines above and CONTEXT_BELOW below the symbol's line.
+function reframeWindow(el, def) {
+  const code = el.querySelector('code');
+  const text = code.textContent;
+  const lineStarts = [0];
+  for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) lineStarts.push(i + 1);
+  const totalLines = text.endsWith('\n') ? lineStarts.length - 1 : lineStarts.length;
+  const symLine = lineStarts.findLastIndex((o) => o <= def.offset) + 1;
+  const { startLine, endLine } = contextRange({ declStartLine: def.declStartLine, declEndLine: def.declEndLine, symLine, totalLines });
+  const endOffset = endLine < lineStarts.length ? lineStarts[endLine] - 1 : text.length;
+  frameDeclaration(el, { declStartLine: startLine, declEndLine: endLine, declStart: lineStarts[startLine - 1], declEnd: endOffset });
+  flashLine(el.querySelector('pre'), code, def.offset);
+  notifyMoved(el);
+  save();
 }
 
 let ascentCache = null;
@@ -404,7 +424,7 @@ function createWindow(entry, key) {
   pre.addEventListener('click', (e) => {
     const sym = e.target.closest?.('.sym');
     if (!sym || window.getSelection().toString()) return; // ignore clicks that end a text selection
-    onSymbolClick(sym, el, entry);
+    onSymbolClick(sym, el, entry, e.metaKey || e.ctrlKey || e.altKey);
   });
 
   el.append(title, pre, warn);
@@ -519,3 +539,9 @@ initWatch({
   },
   onReconnect: () => windows.forEach(reload),
 });
+
+// While a modifier key is held, symbols look like links (modifier-click re-frames the window on the symbol).
+const syncModifier = (e) => document.body.classList.toggle('mod-held', e.metaKey || e.ctrlKey || e.altKey);
+document.addEventListener('keydown', syncModifier);
+document.addEventListener('keyup', syncModifier);
+window.addEventListener('blur', () => document.body.classList.remove('mod-held'));

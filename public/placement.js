@@ -37,3 +37,14 @@ export function computeSize({ contentWidth, contentHeight, chromeWidth, chromeHe
     vScroll,
   };
 }
+
+export const CONTEXT_ABOVE = 5;
+export const CONTEXT_BELOW = 10;
+
+// Lines (1-based, inclusive) to show when re-framing a window on a symbol: the whole declaration, widened to at least
+// `above` lines above and `below` lines below the symbol's line, limited to the file's lines.
+export function contextRange({ declStartLine, declEndLine, symLine, totalLines, above = CONTEXT_ABOVE, below = CONTEXT_BELOW }) {
+  const start = Math.max(1, Math.min(declStartLine, symLine - above));
+  const end = Math.min(Math.max(1, totalLines), Math.max(declEndLine, symLine + below));
+  return { startLine: start, endLine: Math.max(start, end) };
+}
