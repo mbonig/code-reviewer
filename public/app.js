@@ -1,5 +1,6 @@
 import { openFile, restoreWindows, serializeState, windowBounds } from "./windows.js";
 import { restoreView, onViewChange, setBoundsProvider } from "./viewport.js";
+import "./recipe.js";
 import { loadWorkspace, enableSaving, scheduleSave } from "./workspace.js";
 
 const tree = document.getElementById('tree');

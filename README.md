@@ -23,6 +23,10 @@ In an open file window, identifiers (found by parsing the file with tree-sitter)
 
 The canvas is unbounded. Pan by dragging empty canvas (or one finger on touch), with the arrow keys (Shift for bigger steps), or with a trackpad two-finger scroll. Zoom (10%–400%) with Ctrl/Cmd + wheel or trackpad pinch, a mouse wheel over empty canvas, two-finger pinch on touch, or `+` / `-`; `0` fits everything. Arrow and zoom keys work while the canvas has focus (click empty canvas), not inside a code window. The buttons at the bottom right zoom in/out, **Fit** all windows (never beyond 100%), **Center** on them at the current zoom, and the percentage resets zoom to 100%. The view is saved in the workspace file.
 
+### Recipes
+
+Press **Cmd/Ctrl-G** (or click **Create recipe**) and drag a rectangle around the windows you want; drag its corners to adjust, then press Enter or **Create**. The default name is the first symbol-search symbol in the group, otherwise the path of the first window opened. If the name is already used you are offered a suffixed one (e.g. `auth-Warty`). Recipes are saved as `.code-reviewer/recipes/<name>.json`.
+
 ### Workspace config
 
 Canvas state is stored in `.code-reviewer/workspace.json` at the root of the served project. For now it records each open file window's path, position, and size, and the windows are restored when the page reloads. The file is pretty-printed JSON with a `version`, and unknown top-level keys are preserved, so future state (notes, lines, annotations) can live alongside the windows.

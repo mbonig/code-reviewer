@@ -3,11 +3,12 @@ import path from 'node:path';
 
 export const CONFIG_DIR = '.code-reviewer';
 export const WORKSPACE_FILE = 'workspace.json';
+export const WINDOW_ORIGINS = ['file', 'symbol-search'];
 export const MAX_BODY = 1024 * 1024;
 
 const emptyWorkspace = () => ({ version: 1, windows: [] });
 
-function httpError(status, message) {
+export function httpError(status, message) {
   return Object.assign(new Error(message), { status });
 }
 
@@ -25,6 +26,8 @@ export function validateWorkspace(doc) {
     if (!w || typeof w !== 'object' || typeof w.path !== 'string' || !w.path) return 'Invalid window path';
     for (const k of ['x', 'y', 'width', 'height']) if (!Number.isFinite(w[k])) return `Invalid window ${k}`;
     for (const k of ['scrollTop', 'scrollLeft', 'id']) if (w[k] !== undefined && !Number.isFinite(w[k])) return `Invalid window ${k}`;
+    if (w.origin !== undefined && !WINDOW_ORIGINS.includes(w.origin)) return 'Invalid window origin';
+    if (w.symbol !== undefined && w.symbol !== null && typeof w.symbol !== 'string') return 'Invalid window symbol';
   }
   if (doc.links !== undefined) {
     if (!Array.isArray(doc.links)) return 'links must be an array';

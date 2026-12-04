@@ -22,7 +22,22 @@ export function serializeWindows() {
   return [...windows.values()]
     .filter((el) => el.style.visibility !== 'hidden') // definition windows are saved once placed
     .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex))
-    .map((el) => ({ id: Number(el.dataset.id), path: el.dataset.path, x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight, scrollTop: Math.round(el.querySelector('pre').scrollTop), scrollLeft: Math.round(el.querySelector('pre').scrollLeft) }));
+    .map((el) => ({ id: Number(el.dataset.id), path: el.dataset.path, ...originOf(el), x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight, scrollTop: Math.round(el.querySelector('pre').scrollTop), scrollLeft: Math.round(el.querySelector('pre').scrollLeft) }));
+}
+
+// How the window was opened: { origin: 'file' | 'symbol-search', symbol? }.
+function originOf(el) {
+  return el._origin === 'symbol-search' && el._symbol ? { origin: 'symbol-search', symbol: el._symbol } : { origin: 'file' };
+}
+
+// Visible windows as recipe candidates: id (creation order), provenance, geometry and bounds in world coordinates.
+export function recipeWindows() {
+  return serializeWindows().map((w) => ({ ...w, left: w.x, top: w.y, right: w.x + w.width, bottom: w.y + w.height }));
+}
+
+// Marks the windows with the given ids as part of the current recipe selection.
+export function highlightWindows(ids) {
+  for (const el of windows.values()) el.classList.toggle('recipe-member', ids.has(Number(el.dataset.id)));
 }
 
 // Windows plus the links between them (only links whose both windows are saved).
@@ -355,6 +370,8 @@ function createWindow(entry, key) {
   el.dataset.id = nextId++;
   el.dataset.path = entry.path;
   el._entry = entry;
+  el._origin = entry.origin === 'symbol-search' ? 'symbol-search' : 'file'; // missing/unknown origin means 'file'
+  el._symbol = typeof entry.symbol === 'string' ? entry.symbol : null;
   el.style.setProperty('--window-color', pathColor(entry.path));
 
   const title = document.createElement('div');
@@ -443,7 +460,7 @@ export function windowBounds() {
 export async function restoreWindows(saved) {
   const restored = new Map(); // saved window id -> element
   await Promise.all(saved.windows.map(async (w) => {
-    const entry = { name: w.path.split('/').pop(), path: w.path };
+    const entry = { name: w.path.split('/').pop(), path: w.path, origin: w.origin, symbol: w.symbol };
     const key = windows.has(w.path) ? `${w.path}#${nextId}` : w.path;
     const el = createWindow(entry, key);
     const g = clampGeometry(w, MIN_W, MIN_H);

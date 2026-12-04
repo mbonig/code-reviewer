@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { readWorkspace, writeWorkspace, readBody } from './workspace.js';
+import { listRecipes, createRecipe } from './recipes.js';
 import { createWatchHub } from './watcher.js';
 import { Ctx, listIdentifiers, findDefinition } from './symbols/index.js';
 
@@ -169,6 +170,27 @@ export function createServer(root) {
         res.writeHead(204, { 'X-Content-Type-Options': 'nosniff' });
         return res.end();
       }
+      const recipeMatch = url.pathname.match(/^\/api\/recipes\/([^/]+)$/);
+      if (req.method === 'PUT' && recipeMatch) {
+        if (!sameOrigin(req)) return send(res, 403, 'Forbidden');
+        if (!/^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? '')) return send(res, 415, 'Expected application/json');
+        let doc;
+        const body = await readBody(req);
+        try {
+          doc = JSON.parse(body);
+        } catch {
+          throw httpError(400, 'Invalid JSON');
+        }
+        let name;
+        try {
+          name = decodeURIComponent(recipeMatch[1]);
+        } catch {
+          throw httpError(400, 'Invalid recipe name');
+        }
+        await createRecipe(root, name, doc);
+        res.writeHead(204, { 'X-Content-Type-Options': 'nosniff' });
+        return res.end();
+      }
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
       if (url.pathname === '/api/watch' && req.method === 'GET') {
         const id = url.searchParams.get('client');
@@ -185,6 +207,9 @@ export function createServer(root) {
       }
       if (url.pathname === '/api/workspace') {
         return send(res, 200, JSON.stringify(await readWorkspace(root)), 'application/json; charset=utf-8');
+      }
+      if (url.pathname === '/api/recipes') {
+        return send(res, 200, JSON.stringify({ names: await listRecipes(root) }), 'application/json; charset=utf-8');
       }
       if (url.pathname === '/api/tree') {
         const entries = await listDirectory(root, url.searchParams.get('path') ?? '');
