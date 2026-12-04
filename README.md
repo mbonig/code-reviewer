@@ -8,12 +8,12 @@ The `samples/` module opened with `main.ts`, after clicking `NAME` and `greet` t
 ## Usage
 
 ```sh
-npx @matthewbonig/code-reviewer [directory] [--port N] [--no-open]
+npx @matthewbonig/code-reviewer [directory] [--port N] [--no-open] [--version]
 # or
 npm i -g code-reviewer && code-reviewer [directory]
 ```
 
-Serves a local web UI (127.0.0.1 only, default port 3000) showing the directory tree of `directory` (default: current directory).
+Serves a local web UI (127.0.0.1 only, default port 3000) showing the directory tree of `directory` (default: current directory). `--version` (or `-v`) prints the installed version and exits.
 
 ### Following symbols
 

@@ -5,6 +5,11 @@ import { spawn } from 'node:child_process';
 import { startServer } from '../src/server.js';
 
 const args = process.argv.slice(2);
+if (args.includes('--version') || args.includes('-v')) {
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  console.log(pkg.version);
+  process.exit(0);
+}
 let dir = null;
 let port = null;
 let open = true;
