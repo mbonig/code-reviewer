@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { readWorkspace, writeWorkspace, readBody } from './workspace.js';
 import { createWatchHub } from './watcher.js';
+import { search } from './search.js';
 import { Ctx, listIdentifiers, findDefinition } from './symbols/index.js';
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -197,6 +198,11 @@ export function createServer(root) {
       if (url.pathname === '/api/symbols') {
         const list = await listSymbols(root, url.searchParams.get('path') ?? '');
         return send(res, 200, JSON.stringify(list), 'application/json; charset=utf-8');
+      }
+      if (url.pathname === '/api/search') {
+        const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 50, 1), 100);
+        const result = await search(root, url.searchParams.get('q') ?? '', { limit });
+        return send(res, 200, JSON.stringify(result), 'application/json; charset=utf-8');
       }
       if (url.pathname === '/api/definition') {
         const def = await definitionAt(root, url.searchParams.get('path') ?? '', Number(url.searchParams.get('line')), Number(url.searchParams.get('col')));

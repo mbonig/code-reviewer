@@ -265,3 +265,23 @@ export async function findDefinition(ctx, abs, line, col) {
     kind: r.kind ?? (r.node ? 'symbol' : 'module'),
   };
 }
+
+// Lists the declarations of a file for search: module-scope bindings (imports excluded) and class/impl members.
+// Returns [] for unsupported languages.
+export async function listDeclarations(ctx, abs) {
+  if (!grammarFor(abs)) return [];
+  const parsed = await ctx.load(abs);
+  if (!parsed) return [];
+  const out = [];
+  const seen = new Set();
+  const add = (name, kind, node) => {
+    if (!name || seen.has(node.startIndex + ':' + name)) return;
+    seen.add(node.startIndex + ':' + name);
+    out.push({ name, kind: kind ?? 'symbol', line: node.startPosition.row + 1, offset: node.startIndex });
+  };
+  for (const list of parsed.index.scopes.get(parsed.tree.rootNode.id)?.values() ?? []) {
+    for (const b of list) if (!b.imp) add(b.name, b.kind, b.node);
+  }
+  for (const m of parsed.index.members) add(m.name, m.kind, m.node);
+  return out;
+}

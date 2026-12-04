@@ -166,3 +166,16 @@ test('watch: outside-root paths are not watched; bad requests rejected', async (
   s.server.close();
   s.server.closeAllConnections?.();
 });
+
+test('GET /api/search returns file and symbol matches', async () => {
+  fs.writeFileSync(path.join(root, 'src', 'x.js'), 'export function uniqueThing() {}\n');
+  const { server, url } = await startServer({ root, port: 0 });
+  try {
+    const r = await (await fetch(`${url}/api/search?q=uniqueThing`)).json();
+    assert.equal(r.symbols[0].path, 'src/x.js');
+    assert.deepEqual(await (await fetch(`${url}/api/search?q=x.js`)).json().then((j) => j.files.map((f) => f.path)), ['src/x.js']);
+    assert.deepEqual((await (await fetch(`${url}/api/search`)).json()).files, []);
+  } finally {
+    server.close();
+  }
+});
