@@ -46,7 +46,16 @@ body { background: #f4f5f7; color: #1f2328; }
 .close { border: 0; background: transparent; font-size: 18px; line-height: 1; width: 24px; height: 24px; border-radius: 6px; cursor: pointer; color: #57606a; }
 .close:hover { background: #ffebe9; color: #cf222e; }
 .window .body { flex: 1; margin: 0; padding: 10px 12px; overflow: auto; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 2; }
-.window .body code { background: none; padding: 0; white-space: pre; }
+.window .body code { background: none; padding: 0; white-space: pre; display: inline-block; vertical-align: top; }
+/* Sticky so numbers stay visible while the code scrolls sideways. Sticky insets count from the body's padding edge,
+   so left and margin-left both cancel its 12px padding. font-family matches <code>, whose UA monospace overrides
+   the body's font stack; with the stack the numbers sit 1px off the code. */
+.window .body .gutter {
+  display: inline-block; vertical-align: top; position: sticky; left: -12px; z-index: 1; font-family: monospace;
+  margin-left: -12px; margin-right: 10px; padding: 0 8px 0 12px; min-width: 2ch; text-align: right;
+  color: #8c959f; background: #f6f8fa; box-shadow: 1px 0 0 #d0d7de; user-select: none;
+}
+.window .body .gutter:empty { display: none; }
 .window .body.error-body { color: #cf222e; }
 ul { list-style: none; margin: 0; padding: 0; }
 ul ul { padding-left: 14px; }

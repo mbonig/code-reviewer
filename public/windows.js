@@ -7,6 +7,7 @@ import { scheduleSave } from './workspace.js';
 import { getScale, getView, clientToWorld } from './viewport.js';
 import { addLink, notifyMoved, removeLinksFor, removeLink, linksFor, serializeLinks } from './connections.js';
 import { initWatch, syncWatch } from './watch.js';
+import { lineNumbers } from './line-numbers.js';
 
 const canvas = document.getElementById('canvas');
 const world = document.getElementById('world');
@@ -104,8 +105,14 @@ function setWarning(el, message) {
 
 function showError(code, message) {
   setWarning(code.closest('.window'), '');
+  setGutter(code, '');
   code.textContent = message;
   code.parentElement.classList.add('error-body');
+}
+
+// The whole file is numbered, so a window framed on a declaration shows that line's real number.
+function setGutter(code, text) {
+  code.parentElement.querySelector('.gutter').textContent = lineNumbers(text);
 }
 
 // Loads (or reloads) the file into the window. A newer call supersedes an older one still in flight. Reloads keep the
@@ -148,6 +155,7 @@ async function doFill(el, entry) {
   pre.classList.remove('error-body');
   el._content = file.content;
   code.textContent = file.content; // plain text first, never interpreted as HTML
+  setGutter(code, file.content);
   restoreScroll();
   // null (not []) marks a failed analysis, so the window can warn that symbols and links are unavailable
   const symbols = fetch('/api/symbols?path=' + encodeURIComponent(entry.path)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -292,13 +300,15 @@ function frameDeclaration(el, def, symTop, srcRight) {
   const pre = el.querySelector('pre');
   const code = pre.querySelector('code');
   const style = getComputedStyle(pre);
-  const padTop = parseFloat(style.paddingTop), padLeft = parseFloat(style.paddingLeft), padRight = parseFloat(style.paddingRight);
+  const padTop = parseFloat(style.paddingTop), padRight = parseFloat(style.paddingRight);
   const lineHeight = parseFloat(style.lineHeight);
   const s = getScale(); // measured rects are in screen pixels; layout values are world pixels
   const lines = def.declEndLine - def.declStartLine + 1;
   if (!(lineHeight > 0) || !(lines > 0) || pre.classList.contains('error-body')) return; // keep the default frame
   pre.style.overflow = 'hidden'; // measure the chrome without scrollbars
-  const chromeWidth = el.offsetWidth - pre.clientWidth + padLeft + padRight;
+  // Everything left of the code is chrome: the body's padding plus the line-number gutter (code.offsetLeft, from the
+  // positioned <pre>, covers both).
+  const chromeWidth = el.offsetWidth - pre.clientWidth + code.offsetLeft + padRight;
   const chromeHeight = el.offsetHeight - pre.clientHeight;
   const contentWidth = Math.max(0, rightEdgeOfRange(code, def.declStart, def.declEnd) - code.getBoundingClientRect().left) / s;
   const text = code.textContent;
@@ -432,7 +442,10 @@ function createWindow(entry, key) {
   pre.className = 'body hljs';
   const code = document.createElement('code');
   code.textContent = 'Loading…';
-  pre.append(code);
+  const gutter = document.createElement('span');
+  gutter.className = 'gutter';
+  gutter.setAttribute('aria-hidden', 'true');
+  pre.append(gutter, code);
   pre.addEventListener('scroll', save, { passive: true });
   pre.addEventListener('click', (e) => {
     const sym = e.target.closest?.('.sym');
